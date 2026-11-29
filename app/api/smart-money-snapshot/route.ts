@@ -117,35 +117,46 @@ const DBMF_VOL: Record<string, number> = {
   GC: 15, SI: 25, CL: 32, HG: 22, NG: 50,
 };
 async function fetchDbmfHoldings(): Promise<{ asOf: string; nav: number; lines: DbmfLine[]; unknown: string[] } | { error: string }> {
+  // Try the cached copy first (6 hours). If it doesn't parse, retry once
+  // fresh so a single bad response (bot check, slow load) can't stick.
+  const first = await fetchDbmfOnce(false);
+  if (!("error" in first)) return first;
+  const retry = await fetchDbmfOnce(true);
+  return "error" in retry ? { error: retry.error } : retry;
+}
+async function fetchDbmfOnce(fresh: boolean): Promise<{ asOf: string; nav: number; lines: DbmfLine[]; unknown: string[] } | { error: string }> {
   try {
     const res = await fetch(DBMF_URL, {
-      headers: { "User-Agent": "Mozilla/5.0 (personal dashboard)", Accept: "text/html" },
-      next: { revalidate: 21600 }, // the page updates daily, so check every 6 hours at most
+      headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", Accept: "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9" },
+      ...(fresh ? { cache: "no-store" } : { next: { revalidate: 21600 } }), // the page updates daily
       signal: AbortSignal.timeout(8000),
     } as RequestInit);
     if (!res.ok) return { error: `HTTP ${res.status}` };
     const html = await res.text();
+    const pageInfo = () => { const t = html.match(/<title[^>]*>([^<]{0,80})/i); return `page ${Math.round(html.length / 1024)} KB${t ? `, title "${t[1].trim()}"` : ""}`; };
     const text = html
       .replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ")
-      .replace(/<[^>]+>/g, " | ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#43;/g, "+")
+      .replace(/<[^>]+>/g, " | ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#43;/g, "+").replace(/&#0?36;|&dollar;/g, "$")
       .replace(/\s+/g, " ");
-    const navM = text.match(/TOTAL NET ASSETS[^$]{0,80}\$\s*([\d,]+\.\d+)/i);
+    // Total net assets: the table's last row, or the Key Facts line as a backup
+    const navM = text.match(/TOTAL NET ASSETS[^$]{0,80}\$[\s|]*([\d,]+(?:\.\d+)?)/i)
+      ?? text.match(/Net Assets of the Fund[^$]{0,40}\$[\s|]*([\d,]+(?:\.\d+)?)/i);
     const nav = navM ? parseFloat(navM[1].replace(/,/g, "")) : NaN;
-    if (!(nav > 0)) return { error: "total net assets not found" };
+    if (!(nav > 0)) return { error: `total net assets not found (${pageInfo()})` };
     const chunks = text.split(/(?=\b\d{2}\/\d{2}\/\d{4}\b)/);
     const lines: DbmfLine[] = []; const unknown: string[] = []; let asOf = "";
     for (const c of chunks) {
       const dm = c.match(/^(\d{2})\/(\d{2})\/(\d{4})/); if (!dm) continue;
       const tk = c.slice(0, 220).match(/\|\s*([A-Z]{1,4})[FGHJKMNQUVXZ]\d\s*\|/); if (!tk) continue;
-      const mv = c.match(/\$\s*(-?)\s*([\d,]+\.\d+)/); if (!mv) continue;
+      const mv = c.match(/\$[\s|]*(-?)[\s|]*([\d,]+\.\d+)/); if (!mv) continue;
       const value = (mv[1] === "-" ? -1 : 1) * parseFloat(mv[2].replace(/,/g, ""));
       if (!asOf) asOf = `${dm[3]}-${dm[1]}-${dm[2]}`;
       const meta = DBMF_ROOTS[tk[1]];
       if (!meta) { unknown.push(tk[1]); continue; }
       lines.push({ root: tk[1], bucket: meta.bucket, name: meta.name, weight: (value / nav) * 100 });
     }
-    if (!asOf) return { error: "holdings date not found" };
-    if (lines.length < 4) return { error: `only ${lines.length} futures lines matched` };
+    if (!asOf) return { error: `holdings date not found (${pageInfo()})` };
+    if (lines.length < 4) return { error: `only ${lines.length} futures lines matched (${pageInfo()})` };
     if (lines.some(l => Math.abs(l.weight) > 300)) return { error: "weights failed sanity check" };
     return { asOf, nav, lines, unknown };
   } catch (e: any) {
@@ -805,7 +816,7 @@ const MANUAL_SMART_MONEY = {
     { label: "Dollar",      stance: "Mixed", tone: "yellow", change: null, text: "Long vs the euro (-52% EUR), short vs the yen (+29% JPY)" },
     { label: "Stocks",      stance: "Small long", tone: "yellow", change: null, text: "S&P +7%, EM +4%, EAFE -4%. Net about +7%, low conviction" },
     { label: "Commodities", stance: "Mixed", tone: "yellow", change: null, text: "Long crude +9% (Iran), short gold -8%" },
-    { label: "Watch",       stance: "",      tone: "",       change: null, text: "If bonds keep rallying, covering those Treasury shorts adds fuel. Good for your bond sleeve" },
+    { label: "Watch",       stance: "",      tone: "",       change: null, text: "If they're right, your bonds lag. If rates fall instead, covering those shorts lifts your bonds" },
   ],
   // Manual readings from articles. `date` drives the 30-day stale flag.
   strip: [
@@ -2230,7 +2241,7 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     if (biggest === "bonds") parts.push(n.bonds < 0 ? "Main worry: rates, not a crash." : "Bracing for a slowdown.");
     else parts.push(n.stocks < 0 ? "Bracing for lower stocks." : "Leaning into stocks.");
     if (biggest === "bonds" && Math.abs(n.stocks) < 15) parts.push("On the fence on stocks.");
-    if (n.bonds <= -40) parts.push("A bond rally would squeeze them. Good for your bonds.");
+    if (n.bonds <= -40) parts.push("If they're right, your bonds lag. If rates fall instead, their forced buying lifts your bonds.");
     else if (n.bonds >= 40) parts.push("A rate scare would force bond selling.");
     else if (n.stocks <= -20) parts.push("A bounce would force buying.");
     else if (n.stocks >= 40) parts.push("A trend break would force selling.");
@@ -2281,7 +2292,7 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
       if (by("commod").length) { const m = mixed("commod"); const st = stanceOf(nc, m);
         items.push({ label: "Commodities", stance: st, tone: toneOf(st), change: chg("commod", nc),
           text: by("commod").map(l => `${l.weight >= 0 ? "long" : "short"} ${l.name} ${w(l.weight)}`).join(", ").replace(/^./, c => c.toUpperCase()) }); }
-      const watch = nb <= -40 ? "If bonds keep rallying, covering those Treasury shorts adds fuel. Good for your bond sleeve"
+      const watch = nb <= -40 ? "If they're right, your bonds lag. If rates fall instead, covering those shorts lifts your bonds"
         : nb >= 40 ? "A rate scare would force these funds to sell bonds, adding to the pressure"
         : ns <= -20 ? "Heavy short stocks: a rally would force covering and speed it up"
         : ns >= 40 ? "Crowded long stocks: a trend break would force selling"
