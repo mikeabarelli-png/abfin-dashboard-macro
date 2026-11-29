@@ -2120,14 +2120,14 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   // what would change the read.
   const storyParts: string[] = [];
   const fundamentalsOk = earnings.tone === "green" && economy.tone !== "red";
-  if (coreReds === 3) storyParts.push("Make no mistake, this is no longer just a price story. Trend, credit and the economy are all saying the same thing.");
-  else if (coreReds === 2) storyParts.push(`The selloff is spreading beyond price. ${core.filter(c => c.tone === "red").map(c => c.title).join(" and ")} have both turned.`);
-  else if (trend.tone === "red" || trendState === "pullback") storyParts.push(fundamentalsOk ? "This is a correction to manage, not a bear market to run from." : "This is a correction, and the fundamentals are starting to wobble.");
-  else if (trend.tone === "yellow") storyParts.push("The uptrend is intact, but the cushion is thin.");
-  else storyParts.push("The trend is up and the fundamentals agree.");
-  if (coreReds < 2 && fundamentalsOk && trend.tone !== "green") storyParts.push("Earnings estimates are still rising and the economy isn't breaking.");
-  if (fed.tone === "red") storyParts.push(economy.tone === "green" ? "The risk is the Fed, hiking into a hot economy. Good news on the economy is now bad news for rates." : "The risk is the Fed, hiking into a slowing economy.");
-  else if (credit.tone !== "green" && coreReds < 2) storyParts.push("Credit is the one to watch.");
+  if (coreReds === 3) storyParts.push("No longer just a price story. Trend, credit and the economy agree.");
+  else if (coreReds === 2) storyParts.push(`The selloff is spreading. ${core.filter(c => c.tone === "red").map(c => c.title).join(" and ")} have turned.`);
+  else if (trend.tone === "red" || trendState === "pullback") storyParts.push(fundamentalsOk ? "A correction to manage, not a bear market." : "A correction, and the fundamentals are wobbling.");
+  else if (trend.tone === "yellow") storyParts.push("Uptrend intact, thin cushion.");
+  else storyParts.push("Trend up, fundamentals agree.");
+  if (coreReds < 2 && fundamentalsOk && trend.tone !== "green") storyParts.push("Fundamentals intact.");
+  if (fed.tone === "red") storyParts.push("The Fed is the risk.");
+  else if (credit.tone !== "green" && coreReds < 2) storyParts.push("Watch credit.");
 
   // Lance's 4-week 200-day clock: trading days elapsed since the first break.
   const CLOCK_200 = { start: "2026-11-17", deadline: "2026-12-16" };  // first close below: Nov 17 (Roberts, Nov 28)
@@ -2165,27 +2165,26 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     const t40 = pctVs40w == null ? "n/a" : `${pctVs40w >= 0 ? "+" : ""}${pctVs40w.toFixed(1)}%`;
     let tText = "";
     if (spxPrice != null && spx200dma != null) {
-      const pts = Math.round(Math.abs(spx200dma - spxPrice));
+      const lvl = Math.round(spx200dma).toLocaleString();
       tText = spxPrice < spx200dma
-        ? (clock.expired
-            ? `Still ${pts} pts below the 200-DMA after the 4-week clock ran out. Rallies are for rebalancing until that changes.`
-            : `The level that matters is the 200-DMA at ${Math.round(spx200dma).toLocaleString()}, ${pts} pts overhead. A close above it by ${deadlineLabel}, with breadth confirming, heals the break.`)
-        : `Back above the 200-DMA by ${pts} pts. Now it has to hold.`;
+        ? (clock.expired ? `Clock expired below ${lvl}. Rallies are for rebalancing.` : `Reclaim ${lvl} by ${deadlineLabel}, with breadth.`)
+        : `Above the 200-DMA (${lvl}). Hold it.`;
     } else tText = `S&P ${t40} vs its 40-week average.`;
+    if (spx50dma != null && spx200dma != null && spx50dma < spx200dma) tText += " Death cross in place.";
     watchList.push({ label: "Trend", text: tText, tone: trend.tone });
   }
   watchList.push({ label: "Credit", text: hyBps < 450
-    ? `HY spreads at ${Math.round(hyBps)} bps${credit.weekChange ? `, ${credit.weekChange}` : ""}. Worth watching, but still below the 450 stress line and far from 2008 levels.`
-    : `HY spreads at ${Math.round(hyBps)} bps, above the 450 stress line. Credit is confirming the selloff.`, tone: credit.tone });
+    ? `${Math.round(hyBps)} bps${hyChg != null ? `, ${hyChg >= 0 ? "+" : ""}${Math.round(hyChg)} this week` : ""}. Stress starts at 450.`
+    : `${Math.round(hyBps)} bps. Above 450, credit is confirming.`, tone: credit.tone });
   {
     const jobs = MANUAL_CALENDAR.find(c => c.date >= todayEt && /jobs/i.test(c.item));
     const jobsLabel = jobs ? new Date(jobs.date + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : null;
-    watchList.push({ label: "Economy", text: `${economy.tone === "green" ? "Not breaking." : economy.tone === "yellow" ? "Softening." : "Recession risk is rising."} Sahm ${sahm.toFixed(2)}${claimsK != null ? `, claims ${Math.round(claimsK)}k` : ""}.${jobsLabel ? ` ${jobsLabel} jobs report is the next test. A hot print is bad news for rates.` : ""}`, tone: economy.tone });
+    watchList.push({ label: "Economy", text: `${economy.tone === "green" ? "Not breaking." : economy.tone === "yellow" ? "Softening." : "Recession risk rising."}${jobsLabel ? ` ${jobsLabel} jobs report is the next test.` : ""}`, tone: economy.tone });
   }
   watchList.push({ label: "Earnings", text: earnings.tone === "green"
-    ? `Estimates up ${MANUAL_EARNINGS.revisionPct}% since ${MANUAL_EARNINGS.revisionSince} while prices fell. Bear markets have falling earnings. This one doesn't, yet.`
-    : earnings.tone === "yellow" ? "Estimates have stalled. Watch Q4 guidance into January." : "Analysts are cutting estimates. That's how corrections become bear markets.", tone: earnings.tone });
-  watchList.push({ label: "Fed", text: `${MANUAL_FED_NEXT_MOVE.hikeOdds}% odds of a December hike, ${MANUAL_FED_NEXT_MOVE.janOdds}% for January. Tightening is what popped past bubbles, which is why this is the risk to watch most closely.`, tone: fed.tone });
+    ? `Estimates up ${MANUAL_EARNINGS.revisionPct}% while prices fell. No bear market without falling earnings.`
+    : earnings.tone === "yellow" ? "Estimates stalled. Watch Q4 guidance." : "Estimates being cut. That's how corrections become bear markets.", tone: earnings.tone });
+  watchList.push({ label: "Fed", text: `${MANUAL_FED_NEXT_MOVE.hikeOdds}% Dec hike, ${MANUAL_FED_NEXT_MOVE.janOdds}% Jan. Tightening pops bubbles.`, tone: fed.tone });
   const weeklyView = {
     story: storyParts.join(" "),
     badge,
@@ -2219,22 +2218,22 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
       Gold: { ...conv(n.risk.gold), exposure: expo(n.gold) },
     };
     const lines0 = [
-      { label: "Stocks", dir: dir(n.stocks, 15), text: n.stocks >= 15 ? "Expect stocks to rise" : n.stocks <= -15 ? "Expect stocks to fall" : "On the fence. No big bet either way" },
-      { label: "Bonds", dir: dir(n.bonds, 10), text: n.bonds <= -10 ? "Expect bond prices to fall, with rates staying high or rising" : n.bonds >= 10 ? "Expect bond prices to rise, with rates coming down" : "No strong view on rates" },
-      { label: "Dollar", dir: n.fxMixed ? "flat" : dir(-n.fx, 10), text: n.fxMixed ? "Mixed. Stronger against some currencies, weaker against others" : n.fx <= -10 ? "Expect a stronger dollar" : n.fx >= 10 ? "Expect a weaker dollar" : "No strong view" },
-      { label: "Oil", dir: dir(n.oil, 5), text: n.oil >= 5 ? "Expect oil to rise" : n.oil <= -5 ? "Expect oil to fall" : "No strong view" },
-      { label: "Gold", dir: dir(n.gold, 5), text: n.gold >= 5 ? "Expect gold to rise" : n.gold <= -5 ? "Expect gold to keep falling" : "No strong view" },
+      { label: "Stocks", dir: dir(n.stocks, 15), text: n.stocks >= 15 ? "Expect higher" : n.stocks <= -15 ? "Expect lower" : "On the fence" },
+      { label: "Bonds", dir: dir(n.bonds, 10), text: n.bonds <= -10 ? "Expect lower. Rates stay high" : n.bonds >= 10 ? "Expect higher. Rates fall" : "No strong view" },
+      { label: "Dollar", dir: n.fxMixed ? "flat" : dir(-n.fx, 10), text: n.fxMixed ? "Mixed" : n.fx <= -10 ? "Expect stronger" : n.fx >= 10 ? "Expect weaker" : "No strong view" },
+      { label: "Oil", dir: dir(n.oil, 5), text: n.oil >= 5 ? "Expect higher" : n.oil <= -5 ? "Expect lower" : "No strong view" },
+      { label: "Gold", dir: dir(n.gold, 5), text: n.gold >= 5 ? "Expect higher" : n.gold <= -5 ? "Expect lower" : "No strong view" },
     ];
     const lines = lines0.map(l => ({ ...l, conviction: extra[l.label] }));
     const biggest = Math.abs(n.bonds) >= Math.abs(n.stocks) ? "bonds" : "stocks";
     const parts: string[] = [];
-    if (biggest === "bonds") parts.push(n.bonds < 0 ? "The big money's main worry is interest rates, not a stock market crash." : "The big money is bracing for a slowdown and betting rates come down.");
-    else parts.push(n.stocks < 0 ? "The big money is bracing for lower stocks." : "The big money is leaning into stocks.");
-    if (biggest === "bonds" && Math.abs(n.stocks) < 15) parts.push("On stocks, they're sitting on the fence.");
-    if (n.bonds <= -40) parts.push("If rates start falling, they'll have to reverse fast, pushing bond prices up. That helps your bond funds.");
-    else if (n.bonds >= 40) parts.push("If rates jump, they'll be forced to sell bonds, adding to the pressure.");
-    else if (n.stocks <= -20) parts.push("If stocks bounce, they'll be forced to buy, which can make the rally sharper.");
-    else if (n.stocks >= 40) parts.push("If the trend breaks, they'll be forced to sell, which can make the drop sharper.");
+    if (biggest === "bonds") parts.push(n.bonds < 0 ? "Main worry: rates, not a crash." : "Bracing for a slowdown.");
+    else parts.push(n.stocks < 0 ? "Bracing for lower stocks." : "Leaning into stocks.");
+    if (biggest === "bonds" && Math.abs(n.stocks) < 15) parts.push("On the fence on stocks.");
+    if (n.bonds <= -40) parts.push("A bond rally would squeeze them. Good for your bonds.");
+    else if (n.bonds >= 40) parts.push("A rate scare would force bond selling.");
+    else if (n.stocks <= -20) parts.push("A bounce would force buying.");
+    else if (n.stocks >= 40) parts.push("A trend break would force selling.");
     return { lines, takeaway: parts.join(" ") };
   };
 
