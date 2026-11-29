@@ -1036,39 +1036,26 @@ export default function Page() {
             let deathCross = false;
             if (nearest.role === "Testing") {
               const nextUp = above.find(a => a.key !== nearest.key);
-              if (nearest.level > px) {
-                lines.push(`The single level that matters is the ${nearest.label} at ${fmtWhole(nearest.level)}.`);
-                if (nextUp) lines.push(`A close above it opens a run at the ${nextUp.label} near ${fmtWhole(nextUp.level)}. Another rejection keeps this a bear-market rally until proven otherwise.`);
-              } else {
-                lines.push(`The S&P is sitting right on the ${nearest.label} at ${fmtWhole(nearest.level)}. That's support until it isn't.`);
-              }
+              lines.push(nearest.level > px
+                ? `${fmtWhole(nearest.level)} is the line.${nextUp ? ` Above it, next stop ${fmtWhole(nextUp.level)}.` : ""}`
+                : `Sitting on the ${nearest.label} at ${fmtWhole(nearest.level)}. Support until it isn't.`);
             } else if (below.length === 0) {
-              lines.push(`Below all three averages. Nearest resistance is the ${above[0].label} at ${fmtWhole(above[0].level)}, ${fmtPct(above[0].gap)} overhead.`);
+              lines.push(`Below all three. First resistance ${fmtWhole(above[0].level)}.`);
             } else if (above.length === 0) {
-              lines.push(`Above all three averages. Nearest support is the ${below[0].label} at ${fmtWhole(below[0].level)}, ${fmtPct(below[0].gap)} below.`);
+              lines.push(`Above all three. First support ${fmtWhole(below[0].level)}.`);
             } else {
-              lines.push(`Between support at the ${below[0].label} (${fmtWhole(below[0].level)}) and resistance at the ${above[0].label} (${fmtWhole(above[0].level)}).`);
+              lines.push(`Support ${fmtWhole(below[0].level)}, resistance ${fmtWhole(above[0].level)}.`);
             }
-            for (let i = 0; i < sortedByLevel.length - 1; i++) {
-              const a = sortedByLevel[i], b = sortedByLevel[i + 1];
-              if (Math.abs(b.level - a.level) / a.level * 100 < 0.5 && a.key !== nearest.key && b.key !== nearest.key) {
-                lines.push(`The ${a.key} and ${b.key}-DMAs are stacked near ${fmtWhole((a.level + b.level) / 2)}, a heavier ${(a.level + b.level) / 2 > px ? "ceiling" : "floor"}.`);
-              }
-            }
-            if (slope200 != null) lines.push(slope200 > 0.02 ? "The good news is the 200-DMA is still rising. That's what a correction looks like, not a bear market." : slope200 < -0.02 ? "The 200-DMA has turned down. That's a warning that the long-term trend is weakening, not just pulling back." : "The 200-DMA has flattened, so the long-term trend is at a decision point.");
+            if (slope200 != null) lines.push(slope200 > 0.02 ? "200-DMA still rising: correction, not bear." : slope200 < -0.02 ? "200-DMA turning down: trend weakening." : "200-DMA flat: decision point.");
             if (spx50 != null && spx200 != null) {
               const g50 = ((spx50 - spx200) / spx200) * 100;
               if (g50 < 0) deathCross = true;
-              else if (slope50 != null && slope50 < -0.02 && g50 < 5) lines.push(`The 50-DMA is rolling over, ${Math.round(spx50 - spx200)} pts above the 200. A death cross isn't imminent, but it's the trend to watch.`);
+              else if (slope50 != null && slope50 < -0.02 && g50 < 5) lines.push("50-DMA rolling over. No death cross yet.");
             }
-
-            // Breadth and risk line (manual, from Roberts)
             const br = marketData?.weekly_view?.breadth;
             if (br) {
-              if (br.tenDayAdvPct < br.thrustLine) lines.push(`Breadth isn't confirming yet. About ${br.tenDayAdvPct}% of stocks are advancing on a 10-day basis, and it takes ${br.thrustLine}% to confirm a breadth thrust.`);
-              else lines.push(`Breadth is confirming. ${br.tenDayAdvPct}% of stocks are advancing on a 10-day basis, above the ${br.thrustLine}% thrust line.`);
-              if (px > br.riskLine) lines.push(`The risk line is the Nov 20 low at ${fmtWhole(br.riskLine)}. A close below it voids the healing thesis.`);
-              else lines.push(`The S&P has closed below the Nov 20 low at ${fmtWhole(br.riskLine)}. The healing thesis is off the table.`);
+              lines.push(br.tenDayAdvPct < br.thrustLine ? `Breadth ${br.tenDayAdvPct}%, needs ${br.thrustLine}%.` : `Breadth ${br.tenDayAdvPct}%, thrust confirmed.`);
+              lines.push(px > br.riskLine ? `Risk line: ${fmtWhole(br.riskLine)}.` : `Broke the ${fmtWhole(br.riskLine)} risk line.`);
             }
             const ck = marketData?.weekly_view?.clock;
             const reclaimed = spx200 != null && px >= spx200;
@@ -1131,14 +1118,18 @@ export default function Page() {
                   ))}
                 </div>
 
-                {/* Insight, with a death cross alert when the 50 is below the 200 */}
-                <div style={{ fontSize:13, color:"#cbd5e1", lineHeight:1.55, marginBottom: ck ? 12 : 0 }}>
+                {/* Insight as short numbered rules; death cross alert when the 50 is below the 200 */}
+                <div style={{ marginBottom: ck ? 12 : 0 }}>
                   {deathCross && spx50 != null && spx200 != null && (
-                    <span style={{ display:"inline-block", fontSize:11, fontWeight:800, letterSpacing:"0.06em", color:"#0b1020", background:"#ff6b88", borderRadius:4, padding:"1px 7px", marginRight:8 }}>
+                    <div style={{ display:"inline-block", fontSize:11, fontWeight:800, letterSpacing:"0.06em", color:"#0b1020", background:"#ff6b88", borderRadius:4, padding:"1px 7px", marginBottom:6 }}>
                       DEATH CROSS · 50-DMA {Math.abs(((spx50 - spx200) / spx200) * 100).toFixed(1)}% below the 200
-                    </span>
+                    </div>
                   )}
-                  {lines.join(" ")}
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:"4px 22px", fontSize:13, color:"#cbd5e1" }}>
+                    {lines.map((l, i) => (
+                      <span key={i}><span style={{ color:"#64748b", fontWeight:800, marginRight:5 }}>{i + 1}.</span>{l}</span>
+                    ))}
+                  </div>
                 </div>
 
                 {/* 200-DMA clock, one line */}
