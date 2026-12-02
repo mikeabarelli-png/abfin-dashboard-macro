@@ -1113,7 +1113,7 @@ export default function Page() {
                         <span style={{ fontSize:12, fontWeight:800, letterSpacing:"0.06em", color:a.color, textTransform:"uppercase" }}>{a.role}</span>
                         <span style={{ fontSize:14, fontWeight:700, color:a.arrowColor }}>{a.arrow}</span>
                       </div>
-                      <div style={{ fontSize:12, color:"#94a3b8", marginTop:4 }}>{a.gap > 0 ? `${fmtPct(a.gap)} above the S&P` : `${fmtPct(a.gap)} below the S&P`}</div>
+                      <div style={{ fontSize:12, color:"#94a3b8", marginTop:4 }}>{(() => { const g = ((px - a.level) / a.level) * 100; return `S&P ${fmtPct(g)} ${g >= 0 ? "above" : "below"}`; })()}</div>
                     </div>
                   ))}
                 </div>
@@ -1254,113 +1254,37 @@ export default function Page() {
             );
           })()}
 
-          {/* SMART MONEY POSITIONING: context, not a driver. Manual block in
-              route.ts from DBMF holdings plus readings from articles. */}
+          {/* SMART MONEY: two-line summary. Full detail lives on /research. */}
           {(() => {
             const sm = marketData?.smart_money;
-            if (!sm) return null;
-            const TC: Record<string, string> = { green:"#4ade80", yellow:"#fbbf24", red:"#ff6b88" };
+            if (!sm?.plain?.simple) return null;
+            const s = sm.plain.simple;
+            const lvl = s.bet.conviction?.level ?? 1;
             return (
               <section className="panel" style={{ marginBottom:16 }}>
                 <div className="panelHeader">
-                  <div><div className="panelTitle">Smart Money Positioning</div></div>
-                  <div className="pstamp" style={{ textAlign:"right", color: sm.live && !sm.stale ? "#64748b" : "#fbbf24" }}>
-                    {sm.live && !sm.stale ? `LIVE · DBMF holdings ${sm.asOf}` : sm.live ? `STALE · DBMF holdings ${sm.asOf}` : `MANUAL · ${sm.asOf}`}
+                  <div><div className="panelTitle">Smart Money</div></div>
+                  <div style={{ display:"flex", alignItems:"center", gap:14 }}>
+                    <span className="pstamp" style={{ color: sm.live && !sm.stale ? "#64748b" : "#fbbf24" }}>
+                      {sm.live && !sm.stale ? `LIVE · ${sm.asOf}` : sm.live ? `STALE · ${sm.asOf}` : `MANUAL · ${sm.asOf}`}
+                    </span>
+                    <a href="/research#smart-money" style={{ fontSize:12, color:"#93c5fd", textDecoration:"none", fontWeight:600 }}>Details →</a>
                   </div>
                 </div>
-                {(!sm.live || sm.stale) && (
-                  <div style={{ fontSize:12, color:"#fbbf24", background:"rgba(251,191,36,0.08)", border:"1px solid rgba(251,191,36,0.3)", borderRadius:8, padding:"6px 10px", marginBottom:10 }}>
-                    {sm.status}. <a href="https://www.imgp.com/us/fund/US53700T8273-imgp-dbi-managed-futures-strategy-etf/#portfolio" target="_blank" rel="noreferrer" style={{ color:"#fbbf24", textDecoration:"underline" }}>Open holdings</a>
-                  </div>
-                )}
-                {/* Plain-English layer: what the big money expects */}
-                {sm.plain && (
-                  <>
-                    <div style={{ fontSize:16, fontWeight:700, color:"#f1f5f9", lineHeight:1.5, marginBottom:12 }}>{sm.plain.takeaway}</div>
-                    <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(160px, 1fr))", gap:8, marginBottom:16 }}>
-                      {sm.plain.lines.map((l: AnyObj) => {
-                        const c = l.dir === "up" ? "#4ade80" : l.dir === "down" ? "#ff6b88" : "#94a3b8";
-                        return (
-                          <div key={l.label} style={{ background:"#050a35", borderRadius:10, padding:"10px 12px", borderTop:`3px solid ${c}` }}>
-                            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-                              <span style={{ fontSize:11, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:"#94a3b8" }}>{l.label}</span>
-                              <span style={{ fontSize:20, fontWeight:800, color:c, lineHeight:1 }}>{l.dir === "up" ? "↑" : l.dir === "down" ? "↓" : "→"}</span>
-                            </div>
-                            <div style={{ fontSize:12, color:"#cbd5e1", marginTop:6, lineHeight:1.4 }}>{l.text}</div>
-                            {l.conviction && (
-                              <div title="Conviction is based on risk: position size times how much that market typically moves. Exposure is the raw position as a share of the fund."
-                                style={{ display:"flex", alignItems:"center", gap:8, marginTop:8, paddingTop:8, borderTop:"1px solid rgba(255,255,255,0.06)" }}>
-                                <div style={{ display:"flex", gap:3 }}>
-                                  {[1, 2, 3].map(i => (
-                                    <span key={i} style={{ width:14, height:6, borderRadius:2, background: i <= l.conviction.level ? (l.dir === "flat" ? "#94a3b8" : c) : "rgba(255,255,255,0.1)" }} />
-                                  ))}
-                                </div>
-                                <span style={{ fontSize:11, fontWeight:700, color: l.conviction.level === 3 ? "#f1f5f9" : "#94a3b8" }}>{l.conviction.label} conviction</span>
-                                <span style={{ fontSize:11, color:"#64748b", marginLeft:"auto" }}>{l.conviction.exposure}</span>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.1em", color:"#475569", marginBottom:6 }}>The details · DBMF futures positions</div>
-                  </>
-                )}
-                <div style={{ display:"grid", gridTemplateColumns:"auto auto 1fr", columnGap:14, rowGap:7, fontSize:13, lineHeight:1.45, alignItems:"baseline" }}>
-                  {sm.items.map((it: AnyObj) => (
-                    <Fragment key={it.label}>
-                      <span style={{ display:"inline-flex", alignItems:"center", gap:7, fontWeight:700, color:"#cbd5e1", whiteSpace:"nowrap" }}>
-                        <span style={{ width:8, height:8, borderRadius:"50%", background: TC[it.tone] ?? "#475569" }} />{it.label}
+                <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", columnGap:16, rowGap:10, alignItems:"baseline" }}>
+                  <span style={{ fontSize:11, fontWeight:800, letterSpacing:"0.08em", color:"#64748b", textTransform:"uppercase" }}>Biggest bet</span>
+                  <span style={{ display:"flex", alignItems:"center", flexWrap:"wrap", gap:10 }}>
+                    <span style={{ fontSize:16, fontWeight:700, color:"#f1f5f9" }}>{s.bet.text}</span>
+                    <span style={{ display:"inline-flex", alignItems:"center", gap:6 }}>
+                      <span style={{ display:"flex", gap:3 }}>
+                        {[1, 2, 3].map(i => <span key={i} style={{ width:14, height:6, borderRadius:2, background: i <= lvl ? "#f1f5f9" : "rgba(255,255,255,0.12)" }} />)}
                       </span>
-                      <span style={{ fontWeight:800, fontSize:12, color: TC[it.tone] ?? "#94a3b8", whiteSpace:"nowrap" }}>
-                        {it.stance}{it.change ? ` ${it.change}` : ""}
-                      </span>
-                      <span style={{ color:"#94a3b8" }}>{it.text}</span>
-                    </Fragment>
-                  ))}
+                      <span style={{ fontSize:11, fontWeight:700, color:"#94a3b8" }}>{s.bet.conviction?.label} conviction</span>
+                    </span>
+                  </span>
+                  <span style={{ fontSize:11, fontWeight:800, letterSpacing:"0.08em", color:"#64748b", textTransform:"uppercase" }}>Crowded</span>
+                  <span style={{ fontSize:14, color:"#cbd5e1" }}>{s.crowded}</span>
                 </div>
-                {/* CFTC: live weekly leveraged-fund positioning, scored vs 3 years */}
-                {(sm.cftc ?? []).length > 0 && (
-                  <div style={{ marginTop:14, paddingTop:10, borderTop:"1px solid rgba(255,255,255,0.06)" }}>
-                    <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.1em", color:"#475569", marginBottom:6 }}>
-                      Hedge funds and CTAs in futures · CFTC, weekly
-                    </div>
-                    <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(260px, 1fr))", gap:"6px 24px" }}>
-                      {sm.cftc.map((c: AnyObj) => {
-                        if (!c.live) return <div key={c.key} style={{ fontSize:12, color:"#fbbf24" }}><b>{c.label}</b> unavailable ({c.error})</div>;
-                        const zc = Math.abs(c.z) >= 1.5 ? (c.z < 0 ? "#ff6b88" : "#4ade80") : "#cbd5e1";
-                        const pc = Math.max(0, Math.min(100, ((c.z + 3) / 6) * 100));
-                        return (
-                          <div key={c.key} title={`Net ${c.netPctOi}% of open interest. Leveraged funds are usually net short these contracts (basis trades), so the reading is scored against the last 3 years.`}>
-                            <div style={{ display:"flex", alignItems:"baseline", gap:8, fontSize:12, color:"#94a3b8" }}>
-                              <b style={{ color:"#cbd5e1" }}>{c.label}</b>
-                              <span style={{ fontWeight:800, color:zc }}>{c.z > 0 ? "+" : ""}{c.z.toFixed(1)}σ</span>
-                              <span>{c.lean}</span>
-                              <span style={{ color: c.stale ? "#fbbf24" : "#64748b", marginLeft:"auto" }}>{c.stale ? "stale · " : ""}{c.date}</span>
-                            </div>
-                            <div style={{ position:"relative", height:6, borderRadius:3, marginTop:5, background:"linear-gradient(90deg, rgba(255,107,136,0.45) 0%, rgba(255,255,255,0.10) 25%, rgba(255,255,255,0.10) 75%, rgba(74,222,128,0.45) 100%)" }}>
-                              <div style={{ position:"absolute", left:"50%", top:-2, width:1, height:10, background:"rgba(255,255,255,0.3)" }} />
-                              <div style={{ position:"absolute", left:`${pc}%`, top:-3, width:12, height:12, marginLeft:-6, borderRadius:"50%", background:"#f1f5f9", border:"2px solid #0b1020" }} />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-                {/* Manual readings from articles; greyed once older than 30 days */}
-                {(sm.strip ?? []).length > 0 && (
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:"6px 24px", marginTop:12, fontSize:12, color:"#94a3b8" }}>
-                    {sm.strip.map((x: AnyObj) => {
-                      const old = x.date ? (Date.now() - new Date(x.date + "T12:00:00").getTime()) / 86400000 > 30 : false;
-                      return (
-                        <span key={x.label} style={{ opacity: old ? 0.45 : 1 }}>
-                          <b style={{ color:"#cbd5e1" }}>{x.label}</b> {x.value} <span style={{ color:"#64748b" }}>({x.source}{old ? ", over 30 days old" : ""})</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
               </section>
             );
           })()}
