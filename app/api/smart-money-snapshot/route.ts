@@ -795,6 +795,20 @@ export async function GET() {
   // Breadth thrust = the 10-day average of advancing stocks above 61.5%
   // within 10 sessions. Risk line = the Nov 20 intraday low.
   const MANUAL_BREADTH = { tenDayAdvPct: 40, thrustLine: 61.5, riskLine: 6882.66, asOf: "Nov 27" };
+  // Lance's weekly support and resistance table (Roberts, "Market Technical
+  // Levels"). Update from his weekly post. Levels are classified live: any
+  // level the S&P has crossed flips from resistance to support or back.
+  const MANUAL_LEVELS = {
+    asOf: "Nov 27",
+    levels: [
+      { price: 7818.93, note: "October 6 record close" },
+      { price: 7596,    note: "50-day moving average, falling" },
+      { price: 7354,    note: "200-day moving average, capped the rally" },
+      { price: 6970,    note: "November 25 intraday low, just under 7,000" },
+      { price: 6882.66, note: "November 20 intraday low, the risk line" },
+      { price: 6845.50, note: "2025 year-end close, flat for the year" },
+    ],
+  };
   const MANUAL_SAHM = { value: 0.00, asOf: "Oct" };   // FRED SAHMREALTIME · next release with the Dec 4 jobs report
   const MANUAL_CORE_PCE = { value: 3.3, label: "Oct actual (BEA, Nov 25)" }; // next release with Nov data in Dec
   // Calendar: shown on the main page for the next 3 weeks. Add, never edit history.
@@ -2202,6 +2216,7 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     badge,
     watchList,
     breadth: MANUAL_BREADTH,
+    levels: MANUAL_LEVELS,
     clock,
     keyDates,
     spxOffHigh,
