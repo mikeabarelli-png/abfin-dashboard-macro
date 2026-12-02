@@ -1103,6 +1103,35 @@ export default function Page() {
                   <div style={{ position:"absolute", left:`${pos(px)}%`, top:0, transform:"translateX(-50%)", fontSize:11, fontWeight:800, color:"#f1f5f9", whiteSpace:"nowrap" }}>S&amp;P</div>
                 </div>
 
+                {/* Lance's support and resistance levels, one line, nearest first */}
+                {(() => {
+                  const lv = marketData?.weekly_view?.levels;
+                  if (!lv?.levels?.length) return null;
+                  const sup = lv.levels.filter((l: AnyObj) => l.price < px).sort((a: AnyObj, b: AnyObj) => b.price - a.price);
+                  const res = lv.levels.filter((l: AnyObj) => l.price >= px).sort((a: AnyObj, b: AnyObj) => a.price - b.price);
+                  const Item = ({ l, first, color }: { l: AnyObj; first: boolean; color: string }) => (
+                    <span title={`${l.note} · ${(((l.price - px) / px) * 100).toFixed(1)}% from the S&P`}
+                      style={{ fontWeight: first ? 800 : 600, color: first ? color : "#94a3b8", borderBottom: first ? `2px solid ${color}` : "none", cursor:"help" }}>
+                      {fmtWhole(l.price)}
+                    </span>
+                  );
+                  const Group = ({ label, items, color }: { label: string; items: AnyObj[]; color: string }) => (
+                    <span style={{ display:"inline-flex", alignItems:"baseline", gap:10, flexWrap:"wrap" }}>
+                      <span style={{ fontSize:10, fontWeight:800, letterSpacing:"0.08em", color:"#64748b" }}>{label}</span>
+                      {items.length ? items.map((l, i) => (
+                        <Fragment key={l.price}>{i > 0 && <span style={{ color:"#475569" }}>·</span>}<Item l={l} first={i === 0} color={color} /></Fragment>
+                      )) : <span style={{ color:"#64748b" }}>none listed</span>}
+                    </span>
+                  );
+                  return (
+                    <div style={{ display:"flex", flexWrap:"wrap", alignItems:"baseline", gap:"6px 28px", fontSize:13, margin:"-4px 10px 14px" }}>
+                      <Group label="SUPPORT" items={sup} color="#4ade80" />
+                      <Group label="RESISTANCE" items={res} color="#ff6b88" />
+                      <span style={{ fontSize:10, color:"#475569", marginLeft:"auto" }}>Roberts levels · {lv.asOf}</span>
+                    </div>
+                  );
+                })()}
+
                 {/* Role tiles, nearest first */}
                 <div className="grid4" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(150px, 1fr))", gap:10, marginBottom:12 }}>
                   {withRole.map(a => (
