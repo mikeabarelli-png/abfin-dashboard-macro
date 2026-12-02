@@ -2177,9 +2177,10 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     let tText = "";
     if (spxPrice != null && spx200dma != null) {
       const lvl = Math.round(spx200dma).toLocaleString();
-      tText = spxPrice < spx200dma
-        ? (clock.expired ? `Clock expired below ${lvl}. Rallies are for rebalancing.` : `Reclaim ${lvl} by ${deadlineLabel}, with breadth.`)
-        : `Above the 200-DMA (${lvl}). Hold it.`;
+      const g = ((spxPrice - spx200dma) / spx200dma) * 100;
+      tText = spxPrice >= spx200dma
+        ? `S&P +${g.toFixed(1)}% above the 200-DMA (${lvl}).`
+        : `S&P ${Math.abs(g).toFixed(1)}% below the 200-DMA (${lvl}).${clock.expired ? " Clock expired. Rallies are for rebalancing." : ` Reclaim by ${deadlineLabel}.`}`;
     } else tText = `S&P ${t40} vs its 40-week average.`;
     if (spx50dma != null && spx200dma != null && spx50dma < spx200dma) tText += " Death cross in place.";
     watchList.push({ label: "Trend", text: tText, tone: trend.tone });
@@ -2245,7 +2246,29 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     else if (n.bonds >= 40) parts.push("A rate scare would force bond selling.");
     else if (n.stocks <= -20) parts.push("A bounce would force buying.");
     else if (n.stocks >= 40) parts.push("A trend break would force selling.");
-    return { lines, takeaway: parts.join(" ") };
+    // Two-line summary for the main page: their biggest bet, and what's crowded
+    const risks: [string, number, number][] = [
+      ["Stocks", n.risk.stocks, n.stocks], ["Bonds", n.risk.bonds, n.bonds],
+      ["Dollar", n.risk.dollar, -n.fx], ["Oil", n.risk.oil, n.oil], ["Gold", n.risk.gold, n.gold],
+    ];
+    const [topLabel, topRisk, topDir] = [...risks].sort((a, b) => b[1] - a[1])[0];
+    const betText: Record<string, [string, string]> = {
+      Stocks: ["Stocks rise", "Stocks fall"], Bonds: ["Interest rates fall", "Interest rates stay high"],
+      Dollar: ["A stronger dollar", "A weaker dollar"], Oil: ["Oil rises", "Oil falls"], Gold: ["Gold rises", "Gold falls"],
+    };
+    const crowdText: Record<string, [string, string]> = {
+      Stocks: ["Stocks. A trend break would force them to sell, speeding up a drop.", "Stocks. A bounce would force them to buy, speeding up a rally."],
+      Bonds: ["Bonds. If rates jump, their forced selling would hit your bond funds.", "Bonds. If rates fall, their forced buying would lift your bond funds."],
+      Dollar: ["The dollar. A reversal would force a fast unwind.", "The dollar. A reversal would force a fast unwind."],
+      Oil: ["Oil. A drop would force a fast unwind.", "Oil. A jump would force a fast unwind."],
+      Gold: ["Gold. A drop would force a fast unwind.", "Gold. A rally would force a fast unwind."],
+    };
+    const topConv = conv(topRisk);
+    const simple = {
+      bet: { text: betText[topLabel][topDir >= 0 ? 0 : 1], conviction: topConv },
+      crowded: topConv.level === 3 ? crowdText[topLabel][topDir >= 0 ? 0 : 1] : "Nothing crowded. Their flows are unlikely to drive the next move.",
+    };
+    return { lines, takeaway: parts.join(" "), simple };
   };
 
   // ── CFTC leveraged-fund positioning ──
