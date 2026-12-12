@@ -627,7 +627,7 @@ export default function Page() {
     },
     m27: {
       title: "M27 50/42/8 · watch",
-      subtitle: "Early tracker for the January conversation with Chris. Same equity sleeve as M26. Gold trimmed to 3% (Chris's original size) and 10 points of short ballast (SGOV, VTIP) moved into BND and VGIT to lock in today's yields. 50% equity / 42% fixed income / 8% alts.",
+      subtitle: "Early tracker for the January conversation with Chris. Same equity sleeve as M26. Gold trimmed to 3% (Chris's original size) and 10 points of short ballast (SGOV, VTIP) moved into intermediate bonds to lock in today's yields, leaning on Treasuries (VGIT 15%, BND 7%) per LPL's 2027 view that MBS and corporates are underweight. 50% equity / 42% fixed income / 8% alts.",
       ytd: m27YtdPct, today: m27TodayPct, oneYear: m27OneYearPct, fiveYear: m27FiveYearPct,
       components: apiComponents(metrics?.m27 ?? marketData?.m27),
     },
