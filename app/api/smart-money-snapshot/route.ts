@@ -196,6 +196,74 @@ async function fetchCftcLevFunds(code: string): Promise<{ date: string; netPctOi
   }
 }
 
+// ── AAII Sentiment Survey (live, weekly) ──────────────────────────────
+// Reads AAII's public survey page. No API exists, so this parses the page
+// and fails loudly: if nothing validates, the route uses MANUAL_AAII_BEARS
+// and says so on the dashboard. Results post Thursday for the week ending
+// the day before. Cached 6 hours, with one fresh retry on a bad parse.
+const AAII_URL = "https://www.aaii.com/sentimentsurvey";
+type AaiiReading = { weekEndingIso: string; bull: number; neutral: number; bear: number; prevBear: number | null; method: string };
+async function fetchAaii(): Promise<AaiiReading | { error: string }> {
+  const first = await fetchAaiiOnce(false);
+  if (!("error" in first)) return first;
+  const retry = await fetchAaiiOnce(true);
+  return "error" in retry ? { error: retry.error } : retry;
+}
+async function fetchAaiiOnce(fresh: boolean): Promise<AaiiReading | { error: string }> {
+  try {
+    const res = await fetch(AAII_URL, {
+      headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36", Accept: "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.9" },
+      ...(fresh ? { cache: "no-store" } : { next: { revalidate: 21600 } }),
+      signal: AbortSignal.timeout(8000),
+    } as RequestInit);
+    if (!res.ok) return { error: `HTTP ${res.status}` };
+    return parseAaii(await res.text());
+  } catch (e: any) {
+    return { error: e?.name === "TimeoutError" ? "timeout" : String(e?.message ?? e) };
+  }
+}
+function parseAaii(html: string): AaiiReading | { error: string } {
+  const text = html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " | ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#0?37;/g, "%")
+    .replace(/\s+/g, " ");
+  const pageInfo = () => { const t = html.match(/<title[^>]*>([^<]{0,80})/i); return `page ${Math.round(html.length / 1024)} KB${t ? `, title "${t[1].trim()}"` : ""}`; };
+  const iso = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const sane = (b: number, n: number, r: number) => [b, n, r].every(v => v > 0 && v < 100) && Math.abs(b + n + r - 100) <= 1.5;
+  const pct = "(\\d{1,2}(?:\\.\\d+)?)\\s*%";
+  const sep = "[\\s|]+";
+
+  // Method 1: the "recent weekly results" table (date, bullish, neutral, bearish)
+  const rowRe = new RegExp(`(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})${sep}${pct}${sep}${pct}${sep}${pct}`, "g");
+  const rows: { iso: string; bull: number; neutral: number; bear: number }[] = [];
+  for (const m of text.matchAll(rowRe)) {
+    const [b, n, r] = [+m[4], +m[5], +m[6]];
+    if (sane(b, n, r)) rows.push({ iso: iso(+m[3], +m[1], +m[2]), bull: b, neutral: n, bear: r });
+  }
+  const uniq = Array.from(new Map(rows.map(r => [r.iso, r])).values()).sort((a, b) => b.iso.localeCompare(a.iso));
+  let reading: AaiiReading | null = uniq.length
+    ? { weekEndingIso: uniq[0].iso, bull: uniq[0].bull, neutral: uniq[0].neutral, bear: uniq[0].bear, prevBear: uniq[1]?.bear ?? null, method: "table" }
+    : null;
+
+  // Method 2: the "This week's results" headline block
+  if (!reading) {
+    const MONTHS = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+    const wk = text.match(/week ending\s*\|?\s*([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})/i);
+    const mi = wk ? MONTHS.findIndex(m => m.startsWith(wk[1].toLowerCase().slice(0, 3))) : -1;
+    if (wk && mi >= 0) {
+      const after = text.slice(wk.index ?? 0, (wk.index ?? 0) + 600);
+      const grab = (label: string) => { const m = after.match(new RegExp(`${label}${sep}${pct}`, "i")); return m ? +m[1] : NaN; };
+      const [b, n, r] = [grab("Bullish"), grab("Neutral"), grab("Bearish")];
+      if (sane(b, n, r)) reading = { weekEndingIso: iso(+wk[3], mi + 1, +wk[2]), bull: b, neutral: n, bear: r, prevBear: null, method: "headline" };
+    }
+  }
+  if (!reading) return { error: `survey results not found (${pageInfo()})` };
+
+  const ageDays = (Date.now() - new Date(reading.weekEndingIso + "T12:00:00Z").getTime()) / 86400000;
+  if (ageDays < -2 || ageDays > 45) return { error: `week ending ${reading.weekEndingIso} failed date check` };
+  return reading;
+}
+
 async function fetchFred(seriesId: string, limit = 1, compareIndex = 1): Promise<{ value: number | null; prev: number | null; error?: string }> {
   const apiKey = process.env.FRED_API_KEY;
   if (!apiKey) return { value: null, prev: null, error: "FRED_API_KEY not set" };
@@ -693,17 +761,17 @@ export async function GET() {
   // ═══════════════════════════════════════════════════════════════════
   // SATURDAY MANUAL UPDATE CHECKLIST — update every weekend
   // ═══════════════════════════════════════════════════════════════════
-  const MANUAL_CAPE_FALLBACK       = 36.44;    // multpl.com/shiller-pe          · Nov 20 2026
-  const MANUAL_BUFFETT_SIGMA       = 1.83;     // currentmarketvaluation.com     · Nov 20 2026 (Overvalued, down from 2.33 Strongly Overvalued on Oct 31)
+  const MANUAL_CAPE_FALLBACK       = 37.20;    // MacroMicro S&P 500 CAPE        · Dec 11 2026 (36.44 on Nov 20)
+  const MANUAL_BUFFETT_SIGMA       = 1.91;     // currentmarketvaluation.com     · Dec 11 2026 (Overvalued, up from 1.83 on Nov 20, 2.33 Strongly Overvalued on Oct 31)
   const MANUAL_HY_FALLBACK         = 3.52;     // FRED BAMLH0A0HYM2 (÷100=%)    · Nov 19 2026 (up from 3.14 on Oct 28)
-  const MANUAL_FEAR_GREED_FALLBACK = 25;       // CNN Fear & Greed Index         · Nov 18 2026 (Extreme Fear)
+  const MANUAL_FEAR_GREED_FALLBACK = 24;       // CNN Fear & Greed Index         · Dec 11 2026 close (Extreme Fear, 33 a week ago, 35 a month ago)
   const MANUAL_PE_FALLBACK         = 23.1;     // est. = Nov 20 close 6,910 ÷ MANUAL_SPX_TTM_EPS · Nov 20 2026
   // Earnings denominators. Both live fetches (Nasdaq Data Link CAPE, Yahoo v7
   // P/E) are failing, so when they fail the route now ESTIMATES CAPE and P/E
   // from today's S&P price ÷ these denominators instead of freezing a stale
   // ratio. The denominators move slowly: refresh E10 monthly, TTM EPS after
   // each earnings season.
-  const MANUAL_CAPE_E10    = 189.64; // 10-yr avg real EPS implied by CAPE 36.44 at the Nov 20 close 6,910.39 · Nov 20 2026
+  const MANUAL_CAPE_E10    = 189.64; // 10-yr avg real EPS implied by CAPE 36.44 at the Nov 20 close 6,910.39 · Nov 20 2026. Checked Dec 12: Dec 10 close 7,046.57 / 189.64 = 37.16, in line with MacroMicro's 37.20, so no change
   const MANUAL_SPX_TTM_EPS = 298.9;  // FactSet trailing P/E 25.4 at the Nov 12 close 7,592.40 (operating basis) · Nov 13 2026
   // As-of dates for the fallbacks above. When a live fetch fails and a
   // fallback is used, the page shows the value WITH this date so a stale
@@ -712,23 +780,28 @@ export async function GET() {
   const FALLBACK_ASOF = {
     cape:       "est. from price, E10 as of Nov 20 2026",
     hy:         "Nov 19 2026",
-    fear_greed: "Nov 18 2026",
+    fear_greed: "Dec 11 2026",
     pe:         "est. from price, TTM EPS as of Nov 13 2026",
   };
   const MANUAL_BREADTH_FALLBACK    = 0;        // Deliberately impossible. 0% means the live historyofmarket.com fetch failed, not a real reading
-  const MANUAL_FED_STANCE: "easing" | "holding" | "tightening" = "tightening"; // Nov 21, 2026: still tightening. Oct 28 hawkish hold at 3.75-4.00% (Cook, Hammack dissented for a hike). Nov 18 minutes divided. Waller wants 50 bp in Dec after a third straight 0.3% core CPI, Williams pushed back on 50, Cook warns of falling behind the curve.
-  // Market-implied lean for the NEXT meeting — this is a genuine proxy,
-  // not a live feed. True meeting-by-meeting odds (CME FedWatch-style)
-  // come from Fed funds futures pricing, which isn't in this pipeline.
-  // Update this by hand, weekly, from Fed funds futures pricing or
-  // financial press coverage of the next FOMC meeting.
+  const MANUAL_FED_STANCE: "easing" | "holding" | "tightening" = "tightening"; // Dec 12, 2026: still tightening. Dec 9 hike of 25 bp to 4.00-4.25%, unanimous, second hike of 2026. 2027 dots median 4.6% (at least two more hikes). Cook: "two or three more hikes are in order."
+  // Current target range, set by hand after each meeting. The tile shows
+  // this range. The live effective rate (FRED DFF) drives the real-rate and
+  // 2-yr checks, so those stay current between meetings.
+  const MANUAL_FED_TARGET = {
+    low: 4.00, high: 4.25,
+    lastMove: "+25 bp on Dec 9",
+    dotsNextYear: 4.6, dotsYear: "2027",        // median dot for year-end 2027 · Dec 9 SEP
+  };
+  // Market-implied odds for the NEXT meeting. Manual, not a live feed.
+  // Update weekly from CME FedWatch or press coverage of it.
   const MANUAL_FED_NEXT_MOVE = {
     lean: "hawkish" as "hawkish" | "neutral" | "dovish",
-    hikeOdds: 94,                              // Dec hike odds · Roberts Nov 28 (after 4.3% GDP and 3.3% core PCE)
-    janOdds: 57,                               // Kalshi odds of another hike in January · Nov 28
-    meeting: "Dec 8-9",
-    meetingIso: "2026-12-09",
-    oddsAsOfIso: "2026-11-28",                 // flags "recheck" after 7 days
+    hikeOdds: 75,                              // Jan hike odds · CME FedWatch via Reuters, Dec 10 (Kalshi and Polymarket 74.5%, Dec 11)
+    meeting: "Jan 26-27",
+    meetingShort: "Jan",                       // used in the banner's Fed line
+    meetingIso: "2027-01-27",
+    oddsAsOfIso: "2026-12-11",                 // flags "recheck" after 7 days
   };
   // Ivy Portfolio OFFICIAL month-end signals (Faber 10-mo SMA rule).
   // Single source of truth: drives the composite score here AND the Top 10,
@@ -737,10 +810,10 @@ export async function GET() {
   // price-vs-SMA reading from fetchIvyPosition() is a forecast only and
   // no longer feeds the score.
   const MANUAL_IVY = {
-    signals: { vti: "Invest", veu: "Cash", ief: "Cash", vnq: "Invest", dbc: "Invest" } as Record<"vti" | "veu" | "ief" | "vnq" | "dbc", "Invest" | "Cash">,
-    asOf:       "Oct 31",                       // month-end close the signals come from
-    validUntil: "Nov 30",                       // next month-end reading
-  };                                           // Oct 31 2026 · VEU (-0.7%) + IEF (-0.9%) in Cash, VNQ back to Invest (+1.0%)
+    signals: { vti: "Invest", veu: "Cash", ief: "Cash", vnq: "Invest", dbc: "Cash" } as Record<"vti" | "veu" | "ief" | "vnq" | "dbc", "Invest" | "Cash">,
+    asOf:       "Nov 30",                       // month-end close the signals come from
+    validUntil: "Dec 31",                       // next month-end reading
+  };                                           // Nov 30 2026 (AP, Dec 10) · VTI +0.3%, VEU -3.5%, IEF -0.6%, VNQ +1.6%, DBC -1.2% (new Cash). S&P itself 0.0% vs 10-mo SMA (Cash), +1.0% vs 12-mo, +0.2% vs 10-mo EMA
   // Personal equity allocation band. Every allocation model tile resolves to
   // a % inside floor-ceiling. Baseline 50% with a wide 30-70% band so the
   // models can show when they want to go past the 40-60% comfort range
@@ -763,8 +836,12 @@ export async function GET() {
   const MANUAL_ROAR_LOG: { date: string; score: number }[] = [
     { date: "2026-11-14", score: 40 },
     { date: "2026-11-21", score: 20 },          // "Higher risk zone" after the 8.6% weekly drop
+    { date: "2026-12-12", score: 20 },          // Checked Dec 12: still 20, "Higher risk zone." Weaker momentum, downside risk stronger than upside
   ];
-  const MANUAL_AAII_BEARS = 42.2;             // AAII Sentiment Survey · week ending Nov 18 2026 · -9.2pts w/w (51.4% prior week), bullish 33.3%, neutral 24.4%
+  // Fallback only. The route reads AAII live (fetchAaii). This shows, with
+  // its date, only when the live read fails.
+  const MANUAL_AAII_BEARS = 35.8;             // AAII Sentiment Survey (aaii.com/sentimentsurvey, posted Thursdays) · week ending Dec 9 2026 · +1.1pts w/w (34.7% prior week), bullish 41.5%, neutral 22.6%
+  const MANUAL_AAII_ASOF = "week ending Dec 9 2026";
   const MANUAL_AD = {                          // StockCharts $NYAD cumulative, daily, 1Y · Nov 20 2026 · update MONTHLY
     // signal: bearish_divergence = A/D falling while SPX holds near highs (narrow market)
     //         confirming_weakness = A/D and SPX falling together (broad selling)
@@ -795,20 +872,6 @@ export async function GET() {
   // Breadth thrust = the 10-day average of advancing stocks above 61.5%
   // within 10 sessions. Risk line = the Nov 20 intraday low.
   const MANUAL_BREADTH = { tenDayAdvPct: 40, thrustLine: 61.5, riskLine: 6882.66, asOf: "Nov 27" };
-  // Lance's weekly support and resistance table (Roberts, "Market Technical
-  // Levels"). Update from his weekly post. Levels are classified live: any
-  // level the S&P has crossed flips from resistance to support or back.
-  const MANUAL_LEVELS = {
-    asOf: "Nov 27",
-    levels: [
-      { price: 7818.93, note: "October 6 record close" },
-      { price: 7596,    note: "50-day moving average, falling" },
-      { price: 7354,    note: "200-day moving average, capped the rally" },
-      { price: 6970,    note: "November 25 intraday low, just under 7,000" },
-      { price: 6882.66, note: "November 20 intraday low, the risk line" },
-      { price: 6845.50, note: "2025 year-end close, flat for the year" },
-    ],
-  };
   const MANUAL_SAHM = { value: 0.00, asOf: "Oct" };   // FRED SAHMREALTIME · next release with the Dec 4 jobs report
   const MANUAL_CORE_PCE = { value: 3.3, label: "Oct actual (BEA, Nov 25)" }; // next release with Nov data in Dec
   // Calendar: shown on the main page for the next 3 weeks. Add, never edit history.
@@ -820,21 +883,23 @@ export async function GET() {
 const MANUAL_SMART_MONEY = {
   // Net weights by bucket from the last reviewed reading. Live readings show
   // change arrows against this. fx = net foreign currency (negative = long dollar).
-  baseline: { asOf: "Nov 27", bonds: -129, fx: -23, stocks: 7, commod: 1, oil: 9, gold: -8, fxMixed: true,
-    risk: { stocks: 1.3, bonds: 6.8, dollar: 1.3, oil: 2.9, gold: 1.2 } },
-  asOf: "Nov 27",
+  // Dec 11 review: bond shorts cut from -129 to -103 (2-yr -56 to -43, 10-yr -51 to -43, 30-yr -22 to -17),
+  // oil long cut 9 to 5, stocks 7 to 3, gold short -8 to -10. Still the same big bet: rates stay high.
+  baseline: { asOf: "Dec 11", bonds: -103, fx: -18, stocks: 3, commod: -5, oil: 5, gold: -10, fxMixed: true,
+    risk: { stocks: 0.8, bonds: 5.5, dollar: 0.8, oil: 1.5, gold: 1.5 } },
+  asOf: "Dec 11",
   source: "DBMF holdings",
   summary: "Trend followers are betting on higher rates: heavy short Treasuries and long the dollar against the euro. Stocks are a small bet.",
   items: [
-    { label: "Bonds",       stance: "Short", tone: "red",    change: null, text: "2-yr -56%, 10-yr -51%, 30-yr -22%. Biggest bet by far: rates stay high" },
-    { label: "Dollar",      stance: "Mixed", tone: "yellow", change: null, text: "Long vs the euro (-52% EUR), short vs the yen (+29% JPY)" },
-    { label: "Stocks",      stance: "Small long", tone: "yellow", change: null, text: "S&P +7%, EM +4%, EAFE -4%. Net about +7%, low conviction" },
-    { label: "Commodities", stance: "Mixed", tone: "yellow", change: null, text: "Long crude +9% (Iran), short gold -8%" },
+    { label: "Bonds",       stance: "Short", tone: "red",    change: null, text: "2-yr -43%, 10-yr -43%, 30-yr -17%. Biggest bet by far: rates stay high" },
+    { label: "Dollar",      stance: "Mixed", tone: "yellow", change: null, text: "Long vs the euro (-53% EUR), short vs the yen (+35% JPY)" },
+    { label: "Stocks",      stance: "Small long", tone: "yellow", change: null, text: "S&P +6%, EM +6%, EAFE -9%. Net about +3%, low conviction" },
+    { label: "Commodities", stance: "Mixed", tone: "yellow", change: null, text: "Long crude +5%, short gold -10%" },
     { label: "Watch",       stance: "",      tone: "",       change: null, text: "If they're right, your bonds lag. If rates fall instead, covering those shorts lifts your bonds" },
   ],
   // Manual readings from articles. `date` drives the 30-day stale flag.
   strip: [
-    { label: "CTA positioning", value: "-3.3σ", source: "Citadel, Nov 4", date: "2026-11-04" },
+    { label: "Vol-control equity allocation", value: "35% (96% mid-Oct, ~$400B sold)", source: "Citadel's Rubner via Roberts, Dec 12", date: "2026-12-12" },
     { label: "Hedge fund net leverage", value: "73.4%", source: "Goldman, Oct", date: "2026-10-31" },
     { label: "Retail flows", value: "22 days of net buying", source: "Citadel, early Nov", date: "2026-11-07" },
   ],
@@ -853,10 +918,15 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     { date: "2026-12-03", item: "ISM services, jobless claims, Challenger job cuts", kind: "market" },
     { date: "2026-12-04", item: "November jobs report (consensus +90k) · Sahm update", kind: "market" },
     { date: "2026-12-09", item: "FOMC decision (Dec 8-9)", kind: "market" },
-    { date: "2026-12-16", item: "200-DMA clock deadline (Roberts)", kind: "market" },
+    { date: "2026-12-14", item: "Buyback window peaks · Oracle earnings (after close)", kind: "market" },
+    { date: "2026-12-15", item: "November PPI", kind: "market" },
+    { date: "2026-12-16", item: "200-DMA clock deadline (Roberts) · November retail sales", kind: "market" },
+    { date: "2026-12-17", item: "Housing starts, Philly Fed · Micron, Nike (after close), Accenture", kind: "market" },
+    { date: "2026-12-18", item: "Quad witching · final UMich (5-yr inflation expectations) · BoJ decision", kind: "market" },
     { date: "2026-12-31", item: "Last trading day for TOD sales to count in 2026", kind: "plan" },
     { date: "2027-01-02", item: "Quarterly rebalance", kind: "plan" },
     { date: "2027-01-15", item: "Q4 estimated tax check", kind: "plan" },
+    { date: "2027-01-27", item: "FOMC decision (Jan 26-27)", kind: "market" },
   ];
   // Action items: the household to-do list. Set status as you go
   // ("open" | "doing" | "done"). Overdue open items show in red.
@@ -879,6 +949,10 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   const dbmfP = fetchDbmfHoldings();
   const cftcP = Promise.all(CFTC_MARKETS.map(m => fetchCftcLevFunds(m.code)));          // weekly jobless claims, latest vs 13 weeks back
   const tenYrMonthP = fetchFred("DGS10", 23, 21);     // 10-year yield, latest vs ~1 month back (stocks vs bonds)
+  // Daily effective fed funds. FEDFUNDS (below) is a monthly average, so it
+  // lags a rate move by up to a month. DFF picks up a hike within a day.
+  const dffP = fetchFred("DFF");
+  const aaiiP = fetchAaii();
   const [
     [spx, qqq, vix, dxy, putCall, fredReal10y, fredNom10y, fredHY, fredYC, fredFedFunds, fredBreakeven, peData, capeData, fearGreedData, ivyVTI, ivyVEU, ivyIEF, ivyVNQ, ivyDBC, fredWALCL, djt, brent, breadthResult],
     positionResults,
@@ -1701,7 +1775,21 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   // Consensus = simple average of the scored models: trend (Graded Ivy US
   // and Intl blended by MANUAL_EQUITY_MIX), Roberts and Credit. ROAR is
   // tracked separately and never enters it.
-  const [spxWeekly, spxMonthly, veaDaily] = await Promise.all([spxWeeklyP, spxMonthlyP, veaDailyP]);
+  const [spxWeekly, spxMonthly, veaDaily, fredDff, aaiiRes] = await Promise.all([spxWeeklyP, spxMonthlyP, veaDailyP, dffP, aaiiP]);
+  if (fredDff.error) diagnostics["dff"] = fredDff.error;
+  // AAII: live reading, or the manual fallback. Stale = the survey page has
+  // not moved in more than 10 days (normally it updates every Thursday).
+  const aaiiLive = !("error" in aaiiRes);
+  const aaiiWeekLabel = aaiiLive
+    ? `week ending ${new Date(aaiiRes.weekEndingIso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`
+    : MANUAL_AAII_ASOF;
+  const aaiiStale = aaiiLive && (Date.now() - new Date(aaiiRes.weekEndingIso + "T12:00:00Z").getTime()) / 86400000 > 10;
+  const aaiiBears: number = aaiiLive ? aaiiRes.bear : MANUAL_AAII_BEARS;
+  const aaii = aaiiLive
+    ? { live: true, stale: aaiiStale, weekEnding: aaiiRes.weekEndingIso, label: aaiiWeekLabel, bull: aaiiRes.bull, neutral: aaiiRes.neutral, bear: aaiiRes.bear, prevBear: aaiiRes.prevBear, method: aaiiRes.method }
+    : { live: false, stale: false, weekEnding: null, label: aaiiWeekLabel, bull: null, neutral: null, bear: MANUAL_AAII_BEARS, prevBear: null, method: "manual" };
+  if ("error" in aaiiRes) diagnostics["aaii"] = aaiiRes.error;
+  else if (aaiiStale) diagnostics["aaii_stale"] = `latest survey is ${aaiiWeekLabel}`;
   // Graded Ivy · Intl: same method as the S&P tile, run on VEA (the main
   // international holding). Not separately backtested.
   const gradedIvyIntl = computeGradedIvy(
@@ -1736,7 +1824,10 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   const hyWeekAgo: number | null = fredHY.value != null ? fredHY.prev : null;
 
   const yieldCurve: number = fredYC.value ?? 0.55;
-  const fedFunds: number = fredFedFunds.value ?? 4.33;
+  // Current level: daily effective rate, then the monthly average, then the
+  // midpoint of the manual target range. Year-ago comparison stays on the
+  // monthly series, which is what the 12-month trend needs.
+  const fedFunds: number = fredDff.value ?? fredFedFunds.value ?? (MANUAL_FED_TARGET.low + MANUAL_FED_TARGET.high) / 2;
   const fedFundsYearAgo: number | null = fredFedFunds.prev;
   // Direction is now derived from the actual 12-month move in the
   // effective rate, live, not hand-set. 0.125 is half a standard 25bp
@@ -1888,7 +1979,8 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   // CAPE and P/E estimated from price are the normal path now (both live
   // sources are dead), so they only count as a fallback if the estimate
   // itself is unavailable.
-  if (capeData.value == null && capeFromPrice == null) fallbacksInUse.push({ name: "CAPE", value: MANUAL_CAPE_FALLBACK, asOf: "Nov 20 2026" });
+  if (capeData.value == null && capeFromPrice == null) fallbacksInUse.push({ name: "CAPE", value: MANUAL_CAPE_FALLBACK, asOf: "Dec 11 2026" });
+  if (!aaiiLive) fallbacksInUse.push({ name: "AAII bears", value: MANUAL_AAII_BEARS, asOf: MANUAL_AAII_ASOF.replace(/^week ending /, "") });
   if (fearGreedData.value == null) fallbacksInUse.push({ name: "Fear & Greed", value: MANUAL_FEAR_GREED_FALLBACK, asOf: FALLBACK_ASOF.fear_greed });
   if (peData.value == null && spx.meta.trailingPE == null && peFromPrice == null) fallbacksInUse.push({ name: "S&P trailing P/E", value: MANUAL_PE_FALLBACK, asOf: "Nov 20 2026" });
 
@@ -2062,8 +2154,8 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   const fed = {
     key: "fed", title: "Fed", question: "Is policy helping or hurting?", tone: fedTone,
     label: fedTone === "red" ? "Headwind (hiking)" : fedTone === "yellow" ? "On hold" : "Tailwind (cutting)",
-    value: `${fedFunds.toFixed(2)}%`, unit: "fed funds",
-    detail: `The 2-year Treasury yield is the market's best guess of where the Fed is headed. Above fed funds means more hikes expected, below means cuts. Real rate = fed funds minus core PCE (${MANUAL_CORE_PCE.value}%, ${MANUAL_CORE_PCE.label}).`,
+    value: `${MANUAL_FED_TARGET.low.toFixed(2)}-${MANUAL_FED_TARGET.high.toFixed(2)}%`, unit: "target range",
+    detail: `Last move: ${MANUAL_FED_TARGET.lastMove}. Effective rate ${fedFunds.toFixed(2)}%. The ${MANUAL_FED_TARGET.dotsYear} median dot is ${MANUAL_FED_TARGET.dotsNextYear}%. The 2-year Treasury yield is the market's best guess of where the Fed is headed. Above fed funds means more hikes expected, below means cuts. Real rate = fed funds minus core PCE (${MANUAL_CORE_PCE.value}%, ${MANUAL_CORE_PCE.label}).`,
     weekChange: null, direction: "flat",
     checks: [
       twoYrGap == null ? { icon: "info", label: "Market", text: "2-yr yield unavailable" }
@@ -2092,7 +2184,7 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     { key: "stretch", title: "Short-term stretch", tone: (rsi14 != null && rsi14 < 30 ? "green" : rsi14 != null && rsi14 > 70 ? "red" : "yellow") as Tone,
       label: rsi14 == null ? "n/a" : rsi14 < 30 ? "Oversold, bounce likely" : rsi14 > 70 ? "Overbought" : "Neutral",
       value: rsi14 == null ? "n/a" : rsi14.toFixed(0), unit: "RSI (14-day)",
-      detail: `VIX ${vixPrice != null ? vixPrice.toFixed(1) : "n/a"} · AAII bears ${MANUAL_AAII_BEARS}% · timing for bounces, not allocation` },
+      detail: `VIX ${vixPrice != null ? vixPrice.toFixed(1) : "n/a"} · AAII bears ${aaiiBears}% (${aaiiWeekLabel}) · timing for bounces, not allocation` },
   ];
 
   // Visual specs for the tiles (gauges, chips, steps). Details stay in
@@ -2123,7 +2215,7 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     sb.sub = null;
     st.viz = { type: "gauge", min: 0, max: 100, value: rsi14, ticks: [30, 70],
       zones: [{ to: 30, tone: "green" }, { to: 70, tone: "yellow" }, { to: 100, tone: "red" }] };
-    st.sub = `VIX ${vixPrice != null ? vixPrice.toFixed(1) : "n/a"} · AAII bears ${MANUAL_AAII_BEARS}%`;
+    st.sub = `VIX ${vixPrice != null ? vixPrice.toFixed(1) : "n/a"} · AAII bears ${aaiiBears}%`;
   }
 
   // Call-Chris logic and story line
@@ -2210,13 +2302,12 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   watchList.push({ label: "Earnings", text: earnings.tone === "green"
     ? `Estimates up ${MANUAL_EARNINGS.revisionPct}% while prices fell. No bear market without falling earnings.`
     : earnings.tone === "yellow" ? "Estimates stalled. Watch Q4 guidance." : "Estimates being cut. That's how corrections become bear markets.", tone: earnings.tone });
-  watchList.push({ label: "Fed", text: `${MANUAL_FED_NEXT_MOVE.hikeOdds}% Dec hike, ${MANUAL_FED_NEXT_MOVE.janOdds}% Jan. Tightening pops bubbles.`, tone: fed.tone });
+  watchList.push({ label: "Fed", text: `At ${MANUAL_FED_TARGET.low.toFixed(2)}-${MANUAL_FED_TARGET.high.toFixed(2)}% (${MANUAL_FED_TARGET.lastMove}). ${MANUAL_FED_NEXT_MOVE.hikeOdds}% odds of another hike in ${MANUAL_FED_NEXT_MOVE.meetingShort}. Dots point to ${MANUAL_FED_TARGET.dotsNextYear}% by end of ${MANUAL_FED_TARGET.dotsYear}.`, tone: fed.tone });
   const weeklyView = {
     story: storyParts.join(" "),
     badge,
     watchList,
     breadth: MANUAL_BREADTH,
-    levels: MANUAL_LEVELS,
     clock,
     keyDates,
     spxOffHigh,
@@ -2450,7 +2541,8 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
       buffett_sigma: MANUAL_BUFFETT_SIGMA,
       fed_stance: MANUAL_FED_STANCE,
       fed_next_move: MANUAL_FED_NEXT_MOVE,
-      aaii_bears: MANUAL_AAII_BEARS,
+      aaii_bears: aaiiBears,
+      aaii,
       djt_price: djtPrice,
       djt_change_pct: djtChangePct,
       djt_trend_14d: djtCloses.slice(-14),
