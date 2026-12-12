@@ -502,6 +502,10 @@ export default function Page() {
   const m27TodayPct = getNum(metrics?.m27?.today_change_pct, marketData?.m27?.today_change_pct);
   const m27OneYearPct = getNum(metrics?.m27?.one_year_return_pct, marketData?.m27?.one_year_return_pct);
   const m27FiveYearPct = getNum(metrics?.m27?.five_year_return_pct, marketData?.m27?.five_year_return_pct);
+  const l27YtdPct = getNum(metrics?.l27?.ytd_return_pct, marketData?.l27?.ytd_return_pct);
+  const l27TodayPct = getNum(metrics?.l27?.today_change_pct, marketData?.l27?.today_change_pct);
+  const l27OneYearPct = getNum(metrics?.l27?.one_year_return_pct, marketData?.l27?.one_year_return_pct);
+  const l27FiveYearPct = getNum(metrics?.l27?.five_year_return_pct, marketData?.l27?.five_year_return_pct);
   const m3YtdPct = getNum(metrics?.m3?.ytd_return_pct, marketData?.m3?.ytd_return_pct);
   const m3TodayPct = getNum(metrics?.m3?.today_change_pct, marketData?.m3?.today_change_pct);
   const m3OneYearPct = getNum(metrics?.m3?.one_year_return_pct, marketData?.m3?.one_year_return_pct);
@@ -616,16 +620,22 @@ export default function Page() {
       components: apiComponents(metrics?.c1_ira ?? marketData?.c1_ira),
     },
     m2: {
-      title: "M26 50/40/10 · current allocation",
+      title: "M26 50/40/10 · act",
       subtitle: "Mike's dial-back of C1 IRA — same fund selection, VTWO cut from 10% to 5%, GLDM/DBMF each doubled to 5%. 50% equity / 40% fixed income / 10% alts.",
       ytd: m2YtdPct, today: m2TodayPct, oneYear: m2OneYearPct, fiveYear: m2FiveYearPct,
       components: apiComponents(metrics?.m2 ?? marketData?.m2),
     },
     m27: {
-      title: "M27 50/42/8 · draft",
+      title: "M27 50/42/8 · watch",
       subtitle: "Early tracker for the January conversation with Chris. Same equity sleeve as M26. Gold trimmed to 3% (Chris's original size) and 10 points of short ballast (SGOV, VTIP) moved into BND and VGIT to lock in today's yields. 50% equity / 42% fixed income / 8% alts.",
       ytd: m27YtdPct, today: m27TodayPct, oneYear: m27OneYearPct, fiveYear: m27FiveYearPct,
       components: apiComponents(metrics?.m27 ?? marketData?.m27),
+    },
+    l27: {
+      title: "L27 50/38/12 · watch",
+      subtitle: "LPL Research's Outlook 2027 views translated into tracked ETFs at the 50% equity cap. Not an LPL model. Equity at LPL's new 75/25 US/intl benchmark with value, growth and quality tilts. Bonds and cash underweight (MBS and IG underweight, intermediate Treasuries favored). Alts overweight (managed futures, gold, commodities). 50% equity / 38% fixed income / 12% alts.",
+      ytd: l27YtdPct, today: l27TodayPct, oneYear: l27OneYearPct, fiveYear: l27FiveYearPct,
+      components: apiComponents(metrics?.l27 ?? marketData?.l27),
     },
     m3: {
       title: "M3 55/40/5",
@@ -1103,35 +1113,6 @@ export default function Page() {
                   <div style={{ position:"absolute", left:`${pos(px)}%`, top:0, transform:"translateX(-50%)", fontSize:11, fontWeight:800, color:"#f1f5f9", whiteSpace:"nowrap" }}>S&amp;P</div>
                 </div>
 
-                {/* Lance's support and resistance levels, one line, nearest first */}
-                {(() => {
-                  const lv = marketData?.weekly_view?.levels;
-                  if (!lv?.levels?.length) return null;
-                  const sup = lv.levels.filter((l: AnyObj) => l.price < px).sort((a: AnyObj, b: AnyObj) => b.price - a.price);
-                  const res = lv.levels.filter((l: AnyObj) => l.price >= px).sort((a: AnyObj, b: AnyObj) => a.price - b.price);
-                  const Item = ({ l, first, color }: { l: AnyObj; first: boolean; color: string }) => (
-                    <span title={`${l.note} · ${(((l.price - px) / px) * 100).toFixed(1)}% from the S&P`}
-                      style={{ fontWeight: first ? 800 : 600, color: first ? color : "#94a3b8", borderBottom: first ? `2px solid ${color}` : "none", cursor:"help" }}>
-                      {fmtWhole(l.price)}
-                    </span>
-                  );
-                  const Group = ({ label, items, color }: { label: string; items: AnyObj[]; color: string }) => (
-                    <span style={{ display:"inline-flex", alignItems:"baseline", gap:10, flexWrap:"wrap" }}>
-                      <span style={{ fontSize:10, fontWeight:800, letterSpacing:"0.08em", color:"#64748b" }}>{label}</span>
-                      {items.length ? items.map((l, i) => (
-                        <Fragment key={l.price}>{i > 0 && <span style={{ color:"#475569" }}>·</span>}<Item l={l} first={i === 0} color={color} /></Fragment>
-                      )) : <span style={{ color:"#64748b" }}>none listed</span>}
-                    </span>
-                  );
-                  return (
-                    <div style={{ display:"flex", flexWrap:"wrap", alignItems:"baseline", gap:"6px 28px", fontSize:13, margin:"-4px 10px 14px" }}>
-                      <Group label="SUPPORT" items={sup} color="#4ade80" />
-                      <Group label="RESISTANCE" items={res} color="#ff6b88" />
-                      <span style={{ fontSize:10, color:"#475569", marginLeft:"auto" }}>Roberts levels · {lv.asOf}</span>
-                    </div>
-                  );
-                })()}
-
                 {/* Role tiles, nearest first */}
                 <div className="grid4" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(150px, 1fr))", gap:10, marginBottom:12 }}>
                   {withRole.map(a => (
@@ -1368,7 +1349,7 @@ export default function Page() {
                   40/55/5 (the allocation through early Sept) so the two are
                   directly comparable as "before" and "after". */}
               <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("m2"); }}>
-                <div className="lbl">M26 50/40/10 YTD</div>
+                <div className="lbl">M26 50/40/10 YTD <span style={{ color:"#4ade80", fontWeight:700 }}>· act</span></div>
                 <div className="valHero">
                   {m2YtdPct != null ? `${m2YtdPct >= 0 ? "+" : ""}${m2YtdPct.toFixed(1)}%` : "—"}
                 </div>
@@ -1387,9 +1368,9 @@ export default function Page() {
                   </div>
                 </div>
               </div>
-              {/* M27: draft for the January conversation with Chris, tracked early. */}
+              {/* M27: watch tile for the January conversation with Chris. */}
               <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("m27"); }}>
-                <div className="lbl">M27 50/42/8 YTD <span style={{ color:"#93c5fd", fontWeight:700 }}>· draft</span></div>
+                <div className="lbl">M27 50/42/8 YTD <span style={{ color:"#93c5fd", fontWeight:700 }}>· watch</span></div>
                 <div className="valHero">
                   {m27YtdPct != null ? `${m27YtdPct >= 0 ? "+" : ""}${m27YtdPct.toFixed(1)}%` : "—"}
                 </div>
@@ -1405,6 +1386,27 @@ export default function Page() {
                   <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>5-YR</div>
                   <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: m27FiveYearPct == null ? "#cbd5e1" : m27FiveYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
                     {m27FiveYearPct != null ? `${m27FiveYearPct >= 0 ? "+" : ""}${m27FiveYearPct.toFixed(1)}%` : "—"}
+                  </div>
+                </div>
+              </div>
+              {/* L27: LPL Outlook 2027 views at the 50% equity cap. Watch only. */}
+              <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("l27"); }}>
+                <div className="lbl">L27 50/38/12 YTD <span style={{ color:"#93c5fd", fontWeight:700 }}>· watch</span></div>
+                <div className="valHero">
+                  {l27YtdPct != null ? `${l27YtdPct >= 0 ? "+" : ""}${l27YtdPct.toFixed(1)}%` : "—"}
+                </div>
+                <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", columnGap:8, rowGap:3, marginTop:8 }}>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>Today</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: l27TodayPct == null ? "#cbd5e1" : l27TodayPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {l27TodayPct != null ? `${l27TodayPct >= 0 ? "+" : ""}${l27TodayPct.toFixed(1)}%` : "—"}
+                  </div>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>1-YR</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: l27OneYearPct == null ? "#cbd5e1" : l27OneYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {l27OneYearPct != null ? `${l27OneYearPct >= 0 ? "+" : ""}${l27OneYearPct.toFixed(1)}%` : "—"}
+                  </div>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>5-YR</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: l27FiveYearPct == null ? "#cbd5e1" : l27FiveYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {l27FiveYearPct != null ? `${l27FiveYearPct >= 0 ? "+" : ""}${l27FiveYearPct.toFixed(1)}%` : "—"}
                   </div>
                 </div>
               </div>
