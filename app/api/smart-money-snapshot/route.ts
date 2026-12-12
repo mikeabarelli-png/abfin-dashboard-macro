@@ -1291,15 +1291,16 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   const m2OneYearPct = blendOneYear(m2Components);
   const m2FiveYearPct = blendFiveYear(m2Components);
 
-  // "M27" — early tracker for the 2027 conversation with Chris. Same equity
-  // sleeve as M26/M2. Two changes: gold trimmed 5% -> 3% (Chris's original
-  // size), and 10 points of short ballast (SGOV, VTIP) moved into
-  // intermediate duration (BND, VGIT) to lock in ~5% yields before the Fed
-  // eventually cuts. 50% equity / 42% fixed income / 8% alts. A draft to
-  // watch, not a decision.
+  // "M27" — watch tracker for the 2027 conversation with Chris. Same equity
+  // sleeve as M26/M2. Gold trimmed 5% -> 3% (Chris's original size), and 10
+  // points of short ballast (SGOV, VTIP) moved into intermediate duration to
+  // lock in today's yields. Dec 12: BND/VGIT flipped to 7/15 to lean on
+  // Treasuries (LPL Outlook 2027: MBS and IG underweight, intermediate
+  // Treasuries favored if AI spending slows). 50% equity / 42% fixed income
+  // / 8% alts. A watch tile, not a decision.
   const m27Weights: Record<string, number> = {
     SCHD: 0.15, VEA: 0.15, VTI: 0.10, VTWO: 0.05, VIGI: 0.05,
-    SGOV: 0.10, VTIP: 0.10, BND: 0.15, VGIT: 0.07,
+    SGOV: 0.10, VTIP: 0.10, BND: 0.07, VGIT: 0.15,
     GLDM: 0.03, DBMF: 0.05,
   };
   const m27Components: { ticker: string; weight: number; ytd: number | null; today: number | null }[] =
