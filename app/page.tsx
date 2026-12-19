@@ -1310,46 +1310,10 @@ export default function Page() {
               <div className="pstamp">LIVE · Yahoo Finance</div>
             </div>
 
-            {/* Row group label — small, uppercase, matches the style already
-                used elsewhere on the dashboard for row/section labels. */}
             <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:"#475569", marginBottom:6 }}>
-              My Current Allocation
+              Now
             </div>
-
-            {/* Portfolio YTD is an ESTIMATE: weight × each position's own YTD
-                return, held constant since Jan 1. Will drift from actual
-                brokerage-reported return if rebalanced. Grid5 matches the
-                tile width of the position cards below. Today's change below
-                the hero number uses the same red/green convention as the
-                position tiles' Today column. CUR now sits alone in its own
-                row — index benchmarks and candidate portfolios moved to
-                their own rows below, so the read is "my current alloc,
-                then the index comparisons, then what I'm considering". */}
             <div className="grid5" style={{ marginBottom:16 }}>
-              <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("cur"); }}>
-                <div className="lbl">M25 40/55/5 YTD</div>
-                <div className="valHero">
-                  {portfolioYtdPct != null ? `${portfolioYtdPct >= 0 ? "+" : ""}${portfolioYtdPct.toFixed(1)}%` : "—"}
-                </div>
-                <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", columnGap:8, rowGap:3, marginTop:8 }}>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>Today</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: portfolioTodayPct == null ? "#cbd5e1" : portfolioTodayPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {portfolioTodayPct != null ? `${portfolioTodayPct >= 0 ? "+" : ""}${portfolioTodayPct.toFixed(1)}%` : "—"}
-                  </div>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>1-YR</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: portfolioOneYearPct == null ? "#cbd5e1" : portfolioOneYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {portfolioOneYearPct != null ? `${portfolioOneYearPct >= 0 ? "+" : ""}${portfolioOneYearPct.toFixed(1)}%` : "—"}
-                  </div>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>5-YR</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: portfolioFiveYearPct == null ? "#cbd5e1" : portfolioFiveYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {portfolioFiveYearPct != null ? `${portfolioFiveYearPct >= 0 ? "+" : ""}${portfolioFiveYearPct.toFixed(1)}%` : "—"}
-                  </div>
-                </div>
-              </div>
-              {/* M2 50/40/10 added here as tile #2 — this is the allocation
-                  for the remainder of the year, sitting alongside CUR
-                  40/55/5 (the allocation through early Sept) so the two are
-                  directly comparable as "before" and "after". */}
               <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("m2"); }}>
                 <div className="lbl">M26 50/40/10 YTD <span style={{ color:"#4ade80", fontWeight:700 }}>· act</span></div>
                 <div className="valHero">
@@ -1370,7 +1334,67 @@ export default function Page() {
                   </div>
                 </div>
               </div>
-              {/* M27: watch tile for the January conversation with Chris. */}
+              {/* 2027 outlook strip: M26's full-year 2027 return in Lance's
+                  bull, base and bear cases, on one scale with the Boldin
+                  plan line. Dynamic: once 2027 starts, actual YTD is locked
+                  in and only the rest of the year is projected. */}
+              {(() => {
+                const sc = marketData?.weekly_view?.scenarios;
+                if (!sc) return <div className="tile spanWide"><div className="lbl">M26 in 2027</div><div style={{ fontSize:13, color:"#64748b", marginTop:8 }}>Scenario data unavailable.</div></div>;
+                const cases: AnyObj[] = sc.cases ?? [];
+                const vals = [...cases.map((c: AnyObj) => c.portfolioPct as number), sc.boldinTarget as number, 0, ...(sc.scenarioYearStarted ? [sc.ytdScenarioYear as number] : [])];
+                const lo = Math.floor(Math.min(...vals) - 3);
+                const hi = Math.ceil(Math.max(...vals) + 3);
+                const x = (v: number) => `${((v - lo) / (hi - lo)) * 100}%`;
+                const caseColor: Record<string, string> = { bull:"#4ade80", base:"#fbbf24", bear:"#ff6b88" };
+                const pct = (v: number | null | undefined) => v == null ? "–" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
+                const order = ["bear", "base", "bull"];
+                const sorted = [...cases].sort((a: AnyObj, b: AnyObj) => order.indexOf(a.key) - order.indexOf(b.key));
+                return (
+                  <div className="tile spanWide">
+                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline" }}>
+                      <div className="lbl">M26 in {sc.scenarioYear} · Lance&apos;s scenarios</div>
+                      <div style={{ fontSize:11, color:"#93c5fd", fontWeight:700 }}>Plan needs {sc.boldinTarget.toFixed(2)}%</div>
+                    </div>
+                    <div style={{ position:"relative", height:62, margin:"10px 8px 0" }}>
+                      <div style={{ position:"absolute", top:26, left:0, right:0, height:4, background:"rgba(255,255,255,0.12)", borderRadius:2 }} />
+                      <div style={{ position:"absolute", top:16, left:x(0), width:1, height:24, background:"rgba(255,255,255,0.35)" }} />
+                      <div style={{ position:"absolute", top:46, left:x(0), transform:"translateX(-50%)", fontSize:10, color:"#64748b" }}>0%</div>
+                      <div style={{ position:"absolute", top:8, left:x(sc.boldinTarget), width:2, height:38, background:"#93c5fd" }} />
+                      <div style={{ position:"absolute", top:46, left:x(sc.boldinTarget), transform:"translateX(-50%)", fontSize:10, color:"#93c5fd", fontWeight:700 }}>plan</div>
+                      {sc.scenarioYearStarted && (
+                        <>
+                          <div style={{ position:"absolute", top:20, left:x(sc.ytdScenarioYear), width:16, height:16, marginLeft:-8, borderRadius:"50%", border:"2px solid #e2e8f0" }} />
+                          <div style={{ position:"absolute", top:0, left:x(sc.ytdScenarioYear), transform:"translateX(-50%)", fontSize:10, color:"#e2e8f0", fontWeight:700, whiteSpace:"nowrap" }}>YTD {pct(sc.ytdScenarioYear)}</div>
+                        </>
+                      )}
+                      {sorted.map((c: AnyObj) => (
+                        <div key={c.key} style={{ position:"absolute", top:21, left:x(c.portfolioPct), width:14, height:14, marginLeft:-7, borderRadius:"50%", background:caseColor[c.key] }} />
+                      ))}
+                    </div>
+                    <div style={{ display:"grid", gridTemplateColumns:"repeat(3, minmax(0,1fr))", gap:8, marginTop:6 }}>
+                      {sorted.map((c: AnyObj) => (
+                        <div key={c.key}>
+                          <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", color:"#64748b" }}>{c.name} · {c.prob}%</div>
+                          <div style={{ fontSize:20, fontWeight:700, color: c.key === "base" ? "#e2e8f0" : caseColor[c.key] }}>{pct(c.portfolioPct)}</div>
+                          <div style={{ fontSize:11, color:"#94a3b8" }}>S&amp;P {c.level.toLocaleString()} ({pct(c.vsTodayPct)})</div>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ fontSize:11, color:"#64748b", marginTop:10, lineHeight:1.6 }}>
+                      {sc.scenarioYearStarted ? `${sc.scenarioYear} YTD ${pct(sc.ytdScenarioYear)} locked in, ${sc.yearLeftPct}% of the year projected. ` : `Full-year projection from today. `}
+                      Odds-weighted {pct(sc.expectedPct)}. M26 long-run ~{sc.longRunExpected.toFixed(1)}%. Add-equity level S&amp;P {sc.addEquityLevel.toLocaleString()} ({pct(sc.addEquityDistancePct)}).
+                      {" "}2-yr {sc.twoYear == null ? "–" : `${sc.twoYear.toFixed(2)}%`} vs {sc.twoYearSignal.toFixed(2)}% bear signal{sc.twoYearTriggered ? " · triggered" : ""}. Scenarios: {sc.source}, {sc.asOf}. Odds are our judgment.
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:"#475569", marginBottom:6 }}>
+              Watch for 2027
+            </div>
+            <div className="grid5" style={{ marginBottom:16 }}>
               <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("m27"); }}>
                 <div className="lbl">M27 50/42/8 YTD <span style={{ color:"#93c5fd", fontWeight:700 }}>· watch</span></div>
                 <div className="valHero">
@@ -1391,7 +1415,6 @@ export default function Page() {
                   </div>
                 </div>
               </div>
-              {/* L27: LPL Outlook 2027 views at the 50% equity cap. Watch only. */}
               <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("l27"); }}>
                 <div className="lbl">L27 50/38/12 YTD <span style={{ color:"#93c5fd", fontWeight:700 }}>· watch</span></div>
                 <div className="valHero">
@@ -1414,10 +1437,8 @@ export default function Page() {
               </div>
             </div>
 
-            {/* Row 2 — the four passive index benchmarks, on their own row
-                now that CUR has row 1 to itself. */}
             <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:"#475569", marginBottom:6 }}>
-              Index Benchmarks
+              Benchmarks
             </div>
             <div className="grid5" style={{ marginBottom:16 }}>
               <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("idx4060"); }}>
@@ -1437,26 +1458,6 @@ export default function Page() {
                   <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>5-YR</div>
                   <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: benchmark4060FiveYearPct == null ? "#cbd5e1" : benchmark4060FiveYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
                     {benchmark4060FiveYearPct != null ? `${benchmark4060FiveYearPct >= 0 ? "+" : ""}${benchmark4060FiveYearPct.toFixed(1)}%` : "—"}
-                  </div>
-                </div>
-              </div>
-              <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("idx5050"); }}>
-                <div className="lbl">50/50 Index YTD</div>
-                <div className="valHero">
-                  {benchmark5050YtdPct != null ? `${benchmark5050YtdPct >= 0 ? "+" : ""}${benchmark5050YtdPct.toFixed(1)}%` : "—"}
-                </div>
-                <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", columnGap:8, rowGap:3, marginTop:8 }}>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>Today</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: benchmark5050TodayPct == null ? "#cbd5e1" : benchmark5050TodayPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {benchmark5050TodayPct != null ? `${benchmark5050TodayPct >= 0 ? "+" : ""}${benchmark5050TodayPct.toFixed(1)}%` : "—"}
-                  </div>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>1-YR</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: benchmark5050OneYearPct == null ? "#cbd5e1" : benchmark5050OneYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {benchmark5050OneYearPct != null ? `${benchmark5050OneYearPct >= 0 ? "+" : ""}${benchmark5050OneYearPct.toFixed(1)}%` : "—"}
-                  </div>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>5-YR</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: benchmark5050FiveYearPct == null ? "#cbd5e1" : benchmark5050FiveYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {benchmark5050FiveYearPct != null ? `${benchmark5050FiveYearPct >= 0 ? "+" : ""}${benchmark5050FiveYearPct.toFixed(1)}%` : "—"}
                   </div>
                 </div>
               </div>
@@ -1502,24 +1503,10 @@ export default function Page() {
               </div>
             </div>
 
-            {/* Row 3 — Chris's rough-draft proposal, Mike's own curated
-                blend, and ALT, all grouped as "portfolios I'm considering".
-                ALT used to sit alone in its own row with two stray extra
-                closing divs left over from an earlier edit that removed
-                the LPL/VG tiles — confirmed via a clean bounded div-count
-                across the whole <section>...</section> boundary (116 opens
-                vs 118 closes) that those two tags were genuinely orphaned,
-                not matched to anything. Removed here rather than carried
-                forward. Modeled on Noelle's Rollover IRA dollar figures for
-                the Proposed tile, but Mike confirmed the same 55/35/10
-                model is intended across all retirement accounts, so it's
-                directly comparable to CUR 40/55/5 above, not IRA-only. Swap
-                BTAL for Chris's real Long/Short pick once his weekend
-                proposal lands. */}
             <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:"#475569", marginBottom:6 }}>
-              LPL Recommendations
+              LPL Models
             </div>
-            <div className="grid5">
+            <div className="grid5" style={{ marginBottom:16 }}>
               <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("c1Tax"); }}>
                 <div className="lbl">C1 TAX 40/60 YTD</div>
                 <div className="valHero">
@@ -1560,6 +1547,32 @@ export default function Page() {
                   </div>
               </div>
             </div>
+            </div>
+
+            <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:"#475569", marginBottom:6 }}>
+              History
+            </div>
+            <div className="grid5" style={{ opacity:0.7 }}>
+              <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("cur"); }}>
+                <div className="lbl">M25 40/55/5 YTD</div>
+                <div className="valHero">
+                  {portfolioYtdPct != null ? `${portfolioYtdPct >= 0 ? "+" : ""}${portfolioYtdPct.toFixed(1)}%` : "—"}
+                </div>
+                <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", columnGap:8, rowGap:3, marginTop:8 }}>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>Today</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: portfolioTodayPct == null ? "#cbd5e1" : portfolioTodayPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {portfolioTodayPct != null ? `${portfolioTodayPct >= 0 ? "+" : ""}${portfolioTodayPct.toFixed(1)}%` : "—"}
+                  </div>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>1-YR</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: portfolioOneYearPct == null ? "#cbd5e1" : portfolioOneYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {portfolioOneYearPct != null ? `${portfolioOneYearPct >= 0 ? "+" : ""}${portfolioOneYearPct.toFixed(1)}%` : "—"}
+                  </div>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>5-YR</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: portfolioFiveYearPct == null ? "#cbd5e1" : portfolioFiveYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {portfolioFiveYearPct != null ? `${portfolioFiveYearPct >= 0 ? "+" : ""}${portfolioFiveYearPct.toFixed(1)}%` : "—"}
+                  </div>
+                </div>
+              </div>
             </div>
 
           </section>
@@ -2601,6 +2614,7 @@ export default function Page() {
         .pstamp{font-size:11px;color:#475569;}
         .damage{font-size:12px;font-weight:600;color:#cbd5e1;white-space:nowrap;}
         .grid5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;}
+        .spanWide{grid-column:span 4;}
         .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
         .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
         .tile{background:#050a35;border-radius:10px;padding:12px;border:0.5px solid rgba(255,255,255,0.04);}
@@ -2645,6 +2659,7 @@ export default function Page() {
         @media(max-width:700px){
           .topBar,.panelHeader{flex-direction:column;align-items:flex-start;}
           .grid5,.grid4{grid-template-columns:repeat(2,minmax(0,1fr));}
+          .spanWide{grid-column:1 / -1;}
           .signalsRow{grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
           .allocGrid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
           .grid3{grid-template-columns:1fr;}
