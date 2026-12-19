@@ -2451,6 +2451,13 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     scenarioYearStarted,
     ytdScenarioYear: Math.round(ytdScenarioYear * 10) / 10,
     yearLeftPct: Math.round(remainingFrac * 100),
+    // S&P daily closes for the path chart: the scenario year so far, or the
+    // last ~4 months before it starts. Unix ms + close.
+    spxPath: spx.timestamps
+      .map((t, i) => ({ t: t * 1000, c: Math.round(spx.closes[i]) }))
+      .filter((pt) => pt.t >= (scenarioYearStarted ? yearStartMs : nowMs - 120 * 86400000)),
+    spxPathStartMs: scenarioYearStarted ? yearStartMs : nowMs - 120 * 86400000,
+    yearEndMs,
     boldinTarget: MANUAL_BOLDIN_TARGET,
     longRunExpected: M26_LONG_RUN_EXPECTED,
   };
