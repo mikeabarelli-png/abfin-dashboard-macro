@@ -1344,7 +1344,7 @@ export default function Page() {
               const now = path[path.length - 1];
               const t0 = sc.spxPathStartMs as number, t1 = sc.yearEndMs as number;
               const ends = cases.map((c: AnyObj) => c.projectedLevel as number);
-              const lo = Math.min(...path.map(p => p.c), ...ends, sc.addEquityLevel) * 0.97;
+              const lo = Math.min(...path.map(p => p.c), ...ends) * 0.97;
               const lpl: { level: number; label: string } | undefined = sc.lplTarget;
               const hi = Math.max(...path.map(p => p.c), ...ends, lpl?.level ?? 0) * 1.02;
               const W = 1000, H = 280, L = 56, R = 210, T = 16, B = 28;
@@ -1373,11 +1373,16 @@ export default function Page() {
                           <text x={L - 8} y={Y(v) + 4} textAnchor="end" fontSize="11" fill="#64748b">{v.toLocaleString()}</text>
                         </g>
                       ))}
-                      {months.map(m => (
-                        <text key={m} x={X(m)} y={H - 8} textAnchor="middle" fontSize="11" fill="#475569">{new Date(m).toLocaleDateString("en-US", { month:"short", timeZone:"UTC" })}</text>
-                      ))}
-                      <line x1={L} x2={W - R} y1={Y(sc.addEquityLevel)} y2={Y(sc.addEquityLevel)} stroke="#93c5fd" strokeDasharray="2 4" opacity="0.6" />
-                      <text x={L + 6} y={Y(sc.addEquityLevel) - 5} fontSize="11" fill="#93c5fd" opacity="0.8">Add equity {sc.addEquityLevel.toLocaleString()}</text>
+                      {months.filter((_, i) => months.length <= 14 || i % 2 === 0).map(m => {
+                        const dm = new Date(m);
+                        const isJan = dm.getUTCMonth() === 0;
+                        return (
+                          <text key={m} x={X(m)} y={H - 8} textAnchor="middle" fontSize="11" fill={isJan ? "#94a3b8" : "#475569"} fontWeight={isJan ? 700 : 400}>
+                            {dm.toLocaleDateString("en-US", { month:"short", timeZone:"UTC" })}{isJan ? ` '${String(dm.getUTCFullYear()).slice(2)}` : ""}
+                          </text>
+                        );
+                      })}
+                      {(() => { const ys = Date.UTC(sc.scenarioYear, 0, 1); return ys > t0 && ys < t1 ? <line x1={X(ys)} x2={X(ys)} y1={T} y2={H - B} stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" /> : null; })()}
                       {bull && bear && (
                         <polygon points={`${X(now.t)},${Y(now.c)} ${X(t1)},${Y(bull.projectedLevel)} ${X(t1)},${Y(bear.projectedLevel)}`} fill="rgba(147,197,253,0.08)" />
                       )}
