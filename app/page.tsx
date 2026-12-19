@@ -1377,7 +1377,7 @@ export default function Page() {
                         <div key={c.key}>
                           <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", color:"#64748b" }}>{c.name} · {c.prob}%</div>
                           <div style={{ fontSize:20, fontWeight:700, color: c.key === "base" ? "#e2e8f0" : caseColor[c.key] }}>{pct(c.portfolioPct)}</div>
-                          <div style={{ fontSize:11, color:"#94a3b8" }}>S&amp;P {c.level.toLocaleString()} ({pct(c.vsTodayPct)})</div>
+                          <div style={{ fontSize:11, color:"#94a3b8" }}>S&amp;P ~{(c.projectedLevel ?? c.level).toLocaleString()} ({pct(c.vsTodayPct)})</div>
                         </div>
                       ))}
                     </div>
