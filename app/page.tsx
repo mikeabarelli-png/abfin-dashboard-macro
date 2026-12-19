@@ -1342,7 +1342,7 @@ export default function Page() {
                 const sc = marketData?.weekly_view?.scenarios;
                 if (!sc) return <div className="tile spanWide"><div className="lbl">M26 in 2027</div><div style={{ fontSize:13, color:"#64748b", marginTop:8 }}>Scenario data unavailable.</div></div>;
                 const cases: AnyObj[] = sc.cases ?? [];
-                const vals = [...cases.map((c: AnyObj) => c.portfolioPct as number), sc.boldinTarget as number, 0, ...(sc.scenarioYearStarted ? [sc.ytdScenarioYear as number] : [])];
+                const vals = [...cases.map((c: AnyObj) => c.portfolioPct as number), 0, ...(sc.scenarioYearStarted ? [sc.ytdScenarioYear as number] : [])];
                 const lo = Math.floor(Math.min(...vals) - 3);
                 const hi = Math.ceil(Math.max(...vals) + 3);
                 const x = (v: number) => `${((v - lo) / (hi - lo)) * 100}%`;
@@ -1352,22 +1352,14 @@ export default function Page() {
                 const sorted = [...cases].sort((a: AnyObj, b: AnyObj) => order.indexOf(a.key) - order.indexOf(b.key));
                 return (
                   <div className="tile spanWide">
-                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline" }}>
-                      <div className="lbl">M26 in {sc.scenarioYear} · Lance&apos;s scenarios</div>
-                      <div style={{ fontSize:11, color:"#93c5fd", fontWeight:700 }}>Plan needs {sc.boldinTarget.toFixed(2)}%</div>
-                    </div>
+                    <div className="lbl">M26 in {sc.scenarioYear} · Lance&apos;s scenarios</div>
                     <div style={{ position:"relative", height:62, margin:"10px 8px 0" }}>
                       <div style={{ position:"absolute", top:26, left:0, right:0, height:4, background:"rgba(255,255,255,0.12)", borderRadius:2 }} />
                       <div style={{ position:"absolute", top:16, left:x(0), width:1, height:24, background:"rgba(255,255,255,0.35)" }} />
-                      <div style={{ position:"absolute", top:46, left:x(0), transform:"translateX(-50%)", fontSize:10, color:"#64748b" }}>0%</div>
-                      <div style={{ position:"absolute", top:8, left:x(sc.boldinTarget), width:2, height:38, background:"#93c5fd" }} />
-                      <div style={{ position:"absolute", top:46, left:x(sc.boldinTarget), transform:"translateX(-50%)", fontSize:10, color:"#93c5fd", fontWeight:700 }}>plan</div>
-                      {sc.scenarioYearStarted && (
-                        <>
-                          <div style={{ position:"absolute", top:20, left:x(sc.ytdScenarioYear), width:16, height:16, marginLeft:-8, borderRadius:"50%", border:"2px solid #e2e8f0" }} />
-                          <div style={{ position:"absolute", top:0, left:x(sc.ytdScenarioYear), transform:"translateX(-50%)", fontSize:10, color:"#e2e8f0", fontWeight:700, whiteSpace:"nowrap" }}>YTD {pct(sc.ytdScenarioYear)}</div>
-                        </>
-                      )}
+                      <div style={{ position:"absolute", top:18, left:x(sc.ytdScenarioYear ?? 0), width:20, height:20, marginLeft:-10, borderRadius:"50%", border:"2px solid #e2e8f0", background:"#0b1020", display:"flex", alignItems:"center", justifyContent:"center", zIndex:2 }}>
+                        <div style={{ width:8, height:8, borderRadius:"50%", background:"#e2e8f0" }} />
+                      </div>
+                      <div style={{ position:"absolute", top:0, left:x(sc.ytdScenarioYear ?? 0), transform:"translateX(-50%)", fontSize:10, color:"#e2e8f0", fontWeight:700, whiteSpace:"nowrap" }}>{sc.scenarioYearStarted ? `Now ${pct(sc.ytdScenarioYear)}` : "Now"}</div>
                       {sorted.map((c: AnyObj) => (
                         <div key={c.key} style={{ position:"absolute", top:21, left:x(c.portfolioPct), width:14, height:14, marginLeft:-7, borderRadius:"50%", background:caseColor[c.key] }} />
                       ))}
@@ -1381,15 +1373,74 @@ export default function Page() {
                         </div>
                       ))}
                     </div>
-                    <div style={{ fontSize:11, color:"#64748b", marginTop:10, lineHeight:1.6 }}>
-                      {sc.scenarioYearStarted ? `${sc.scenarioYear} YTD ${pct(sc.ytdScenarioYear)} locked in, ${sc.yearLeftPct}% of the year projected. ` : `Full-year projection from today. `}
-                      Odds-weighted {pct(sc.expectedPct)}. M26 long-run ~{sc.longRunExpected.toFixed(1)}%. Add-equity level S&amp;P {sc.addEquityLevel.toLocaleString()} ({pct(sc.addEquityDistancePct)}).
-                      {" "}2-yr {sc.twoYear == null ? "–" : `${sc.twoYear.toFixed(2)}%`} vs {sc.twoYearSignal.toFixed(2)}% bear signal{sc.twoYearTriggered ? " · triggered" : ""}. Scenarios: {sc.source}, {sc.asOf}. Odds are our judgment.
-                    </div>
                   </div>
                 );
               })()}
             </div>
+
+            {/* S&P 500 path: actual daily closes (left), then a cone from
+                today to the bull, base and bear year-end levels (right). */}
+            {(() => {
+              const sc = marketData?.weekly_view?.scenarios;
+              const path: { t: number; c: number }[] = sc?.spxPath ?? [];
+              if (!sc || path.length < 2) return null;
+              const cases: AnyObj[] = sc.cases ?? [];
+              const now = path[path.length - 1];
+              const t0 = sc.spxPathStartMs as number, t1 = sc.yearEndMs as number;
+              const ends = cases.map((c: AnyObj) => c.projectedLevel as number);
+              const lo = Math.min(...path.map(p => p.c), ...ends, sc.addEquityLevel) * 0.97;
+              const hi = Math.max(...path.map(p => p.c), ...ends) * 1.02;
+              const W = 1000, H = 280, L = 56, R = 210, T = 16, B = 28;
+              const X = (t: number) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
+              const Y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+              const line = path.map((p, i) => `${i ? "L" : "M"}${X(p.t).toFixed(1)},${Y(p.c).toFixed(1)}`).join(" ");
+              const caseColor: Record<string, string> = { bull:"#4ade80", base:"#fbbf24", bear:"#ff6b88" };
+              const bull = cases.find((c: AnyObj) => c.key === "bull"), bear = cases.find((c: AnyObj) => c.key === "bear");
+              const step = (hi - lo) > 2500 ? 1000 : 500;
+              const grid: number[] = [];
+              for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) grid.push(v);
+              const months: number[] = [];
+              const d = new Date(t0); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 1);
+              for (; d.getTime() < t1; d.setUTCMonth(d.getUTCMonth() + 1)) months.push(d.getTime());
+              const pct = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
+              return (
+                <>
+                  <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:"#475569", marginBottom:6 }}>
+                    S&amp;P 500 Path to Year-End {sc.scenarioYear}
+                  </div>
+                  <div className="tile" style={{ marginBottom:16 }}>
+                    <svg viewBox={`0 0 ${W} ${H}`} style={{ width:"100%", height:"auto", display:"block" }} role="img" aria-label="S&P 500 so far and the bull, base and bear paths to year-end">
+                      {grid.map(v => (
+                        <g key={v}>
+                          <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="rgba(255,255,255,0.06)" />
+                          <text x={L - 8} y={Y(v) + 4} textAnchor="end" fontSize="11" fill="#64748b">{v.toLocaleString()}</text>
+                        </g>
+                      ))}
+                      {months.map(m => (
+                        <text key={m} x={X(m)} y={H - 8} textAnchor="middle" fontSize="11" fill="#475569">{new Date(m).toLocaleDateString("en-US", { month:"short", timeZone:"UTC" })}</text>
+                      ))}
+                      <line x1={L} x2={W - R} y1={Y(sc.addEquityLevel)} y2={Y(sc.addEquityLevel)} stroke="#93c5fd" strokeDasharray="2 4" opacity="0.6" />
+                      <text x={L + 6} y={Y(sc.addEquityLevel) - 5} fontSize="11" fill="#93c5fd" opacity="0.8">Add equity {sc.addEquityLevel.toLocaleString()}</text>
+                      {bull && bear && (
+                        <polygon points={`${X(now.t)},${Y(now.c)} ${X(t1)},${Y(bull.projectedLevel)} ${X(t1)},${Y(bear.projectedLevel)}`} fill="rgba(147,197,253,0.08)" />
+                      )}
+                      {cases.map((c: AnyObj) => (
+                        <g key={c.key}>
+                          <line x1={X(now.t)} y1={Y(now.c)} x2={X(t1)} y2={Y(c.projectedLevel)} stroke={caseColor[c.key]} strokeWidth="1.5" strokeDasharray="5 4" />
+                          <circle cx={X(t1)} cy={Y(c.projectedLevel)} r="5" fill={caseColor[c.key]} />
+                          <text x={X(t1) + 12} y={Y(c.projectedLevel) - 2} fontSize="13" fontWeight="700" fill={caseColor[c.key]}>{c.name} {Math.round(c.projectedLevel).toLocaleString()}</text>
+                          <text x={X(t1) + 12} y={Y(c.projectedLevel) + 14} fontSize="11" fill="#94a3b8">M26 {pct(c.portfolioPct)} · {c.prob}% odds</text>
+                        </g>
+                      ))}
+                      <path d={line} fill="none" stroke="#e2e8f0" strokeWidth="2" />
+                      <circle cx={X(now.t)} cy={Y(now.c)} r="9" fill="#0b1020" stroke="#e2e8f0" strokeWidth="2" />
+                      <circle cx={X(now.t)} cy={Y(now.c)} r="4" fill="#e2e8f0" />
+                      <text x={X(now.t)} y={Y(now.c) - 16} textAnchor="middle" fontSize="12" fontWeight="700" fill="#e2e8f0">{now.c.toLocaleString()}</text>
+                    </svg>
+                  </div>
+                </>
+              );
+            })()}
 
             <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:"#475569", marginBottom:6 }}>
               Watch for 2027
