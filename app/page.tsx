@@ -384,12 +384,14 @@ export default function Page() {
   });
 
   // TOD-only holdings (Noelle's taxable account). Shown at their CURRENT
-  // TOD weights (40 VTI / 15 VXUS / 45 VTEB), not M2 weights. The tile label
-  // reads "TOD" so they aren't confused with the M2 percentages. Target is
-  // Chris's C1 TAX 25/15/60. Update VTEB as the Dec/Jan tranches complete.
+  // TOD weights, not M2 weights. The tile label reads "TOD" so they aren't
+  // confused with the M2 percentages. Target is Chris's C1 TAX 25/15/60.
+  // Dec 18, 2026 (Phase 1 done): VTI 42.3 / SGOV 25.0 / VTEB 17.5 / VXUS 15.0.
+  // Next: SGOV to VTEB after the accountant answers, then the VTI sale in
+  // early January. Update VTEB's weight as those complete.
   const CANDIDATE_POSITIONS = [
     { ticker: "VXUS", weight: 15, job: "Total intl (dev + EM), TOD",       sleeve: "trend" as const,     acct: "TOD" },
-    { ticker: "VTEB", weight: 45, job: "Muni bonds, tax-exempt, TOD",      sleeve: "defensive" as const, acct: "TOD" },
+    { ticker: "VTEB", weight: 17.5, job: "Muni bonds, tax-exempt, TOD",      sleeve: "defensive" as const, acct: "TOD" },
   ];
   const candidateCards = CANDIDATE_POSITIONS.map(p => {
     const d = positionsData?.[p.ticker] ?? null;
@@ -920,7 +922,7 @@ export default function Page() {
 
           {/* TOP BAR */}
           <div className="topBar">
-            <h1 className="title">Prospect Market Dashboard <a href="/research" style={{ fontSize:13, fontWeight:600, color:"#93c5fd", marginLeft:12, textDecoration:"none" }}>Research →</a></h1>
+            <h1 className="title">Prospect Market Dashboard <a href="/research" style={{ fontSize:13, fontWeight:600, color:"#93c5fd", marginLeft:12, textDecoration:"none" }}>Research →</a> <a href="https://claude.ai/artifact/9eavmz7qM2hRX638ZPeSNm" target="_blank" rel="noopener noreferrer" style={{ fontSize:13, fontWeight:600, color:"#93c5fd", marginLeft:12, textDecoration:"none" }}>Weekly Digest ↗</a></h1>
             <div className="topRight">
               <div className="liveDot">
                 <span className={feedError ? "dot dotError" : "dot dotLive"} />
