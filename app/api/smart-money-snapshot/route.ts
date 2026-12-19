@@ -931,13 +931,16 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   // Action items: the household to-do list. Set status as you go
   // ("open" | "doing" | "done"). Overdue open items show in red.
   const MANUAL_ACTIONS: { item: string; due: string; status: "open" | "doing" | "done" }[] = [
-    { item: "TOD sales: work with the accountant on what to sell and when (lot export, 2026 vs 2027 split, VTEB loss harvest, Q4 estimated tax)", due: "2026-12-15", status: "open" },
+    { item: "Investment rules: hold M26, rebalance every January, call Chris if a tripwire fires", due: "2026-12-15", status: "done" },
+    { item: "TOD Phase 1 (Dec 18): sold BND and VTIP, bought VXUS to 15% and VTEB. Net loss about $500, no tax", due: "2026-12-18", status: "done" },
+    { item: "TOD Phase 2: email the accountant, then SGOV to VTEB, then sell ~94 VTI in early January (highest-cost lots)", due: "2027-01-15", status: "doing" },
     { item: "Estate plan with Nicole M: mid-Dec meeting requested to finalize the docs, then update beneficiaries", due: "2026-12-15", status: "doing" },
     { item: "Consolidate Noelle's accounts: SEP IRA and Rollover IRA into her 401k", due: "2026-12-31", status: "open" },
-    { item: "Roll the Alpine 401k and Traditional IRA into the Rollover IRA", due: "2026-12-31", status: "open" },
+    { item: "Roll the Traditional IRA into the Rollover IRA (IRA to IRA, unaffected by the Rule of 55)", due: "2026-12-31", status: "open" },
+    { item: "Alpine 401k ($143k): do NOT roll to an IRA (Rule of 55). Fees run ~1.1%/yr (~$1,500). Check Publicis 401k roll-ins and fees on NetBenefits, confirm another Transamerica quarter, then roll 401k to 401k", due: "2027-01-31", status: "open" },
     { item: "Set up the dedicated financial email, move accounts to it, freeze credit", due: "2026-12-31", status: "open" },
     { item: "Gather plan inputs for Chris: spending estimate, Social Security statements, college costs, health insurance costs", due: "2027-01-15", status: "open" },
-    { item: "Chris meeting: retirement-window plan (retiring 2028 to 2031, send the brief ahead), M27 draft, Spinnaker 401k", due: "2027-02-28", status: "open" },
+    { item: "Chris meeting: retirement-window plan (retiring 2028 to 2031, send the brief ahead), M27 draft, Spinnaker 401k, Rule of 55 bridge (Alpine and Publicis 401ks)", due: "2027-02-28", status: "open" },
   ];
   // ═══════════════════════════════════════════════════════════════════
 
