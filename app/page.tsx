@@ -1085,6 +1085,12 @@ export default function Page() {
                   ];
                   const mid = (r: Row) => r.high != null ? (r.low + r.high) / 2 : r.low;
                   rows.sort((a, b) => mid(b) - mid(a));
+                  // Keep the three nearest levels on each side of today's price.
+                  {
+                    const pi = rows.findIndex(r => r.kind === "price");
+                    const keep = [...rows.slice(Math.max(0, pi - 3), pi), rows[pi], ...rows.slice(pi + 1, pi + 4)];
+                    rows.length = 0; rows.push(...keep);
+                  }
                   const fmtLvl = (r: Row) => r.high != null ? `${fmtWhole(r.low)}–${fmtWhole(r.high)}` : fmtWhole(r.low);
                   return (
                     <div style={{ margin:"10px 0 14px" }}>
@@ -1128,17 +1134,12 @@ export default function Page() {
                 })()}
 
                 {/* Insight as short numbered rules; death cross alert when the 50 is below the 200 */}
-                <div style={{ marginBottom: ck ? 12 : 0 }}>
+                <div style={{ marginBottom: deathCross && ck ? 12 : 0 }}>
                   {deathCross && spx50 != null && spx200 != null && (
                     <div style={{ display:"inline-block", fontSize:11, fontWeight:800, letterSpacing:"0.06em", color:"#0b1020", background:"#ff6b88", borderRadius:4, padding:"1px 7px", marginBottom:6 }}>
                       DEATH CROSS · 50-DMA {Math.abs(((spx50 - spx200) / spx200) * 100).toFixed(1)}% below the 200
                     </div>
                   )}
-                  <div style={{ display:"flex", flexWrap:"wrap", gap:"4px 22px", fontSize:13, color:"#cbd5e1" }}>
-                    {lines.map((l, i) => (
-                      <span key={i}><span style={{ color:"#64748b", fontWeight:800, marginRight:5 }}>{i + 1}.</span>{l}</span>
-                    ))}
-                  </div>
                 </div>
 
                 {/* 200-DMA clock, one line */}
