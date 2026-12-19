@@ -1020,25 +1020,6 @@ export default function Page() {
               return { ...a, gap, role, color, arrow, arrowColor };
             }).sort((x, y) => Math.abs(x.gap) - Math.abs(y.gap));
 
-            // Ladder scale
-            const all = [px, ...avgs.map(a => a.level)];
-            const lo = Math.min(...all), hi = Math.max(...all);
-            const pad = Math.max((hi - lo) * 0.12, px * 0.005);
-            const min = lo - pad, max = hi + pad;
-            const pos = (v: number) => ((v - min) / (max - min)) * 100;
-            const p200 = spx200 != null ? pos(spx200) : null;
-            // Green starts at the highest average: above it, the S&P is above all three.
-            const pTop = pos(Math.max(...avgs.map(a => a.level)));
-
-            // Merge labels for averages that sit on top of each other
-            const sortedByLevel = [...avgs].sort((a, b) => a.level - b.level);
-            const groups: { names: string[]; level: number }[] = [];
-            sortedByLevel.forEach(a => {
-              const g = groups[groups.length - 1];
-              if (g && Math.abs(pos(a.level) - pos(g.level)) < 4) { g.names.push(a.key); g.level = (g.level + a.level) / 2; }
-              else groups.push({ names: [a.key], level: a.level });
-            });
-
             // Insight
             const fmtPct = (v: number) => `${Math.abs(v).toFixed(1)}%`;
             const above = withRole.filter(a => a.level > px).sort((a, b) => a.level - b.level);
@@ -1077,7 +1058,7 @@ export default function Page() {
             return (
               <section className="panel">
                 <div className="panelHeader">
-                  <div><div className="panelTitle">Market Structure</div><div className="panelSub">S&amp;P 500 against its key moving averages</div></div>
+                  <div><div className="panelTitle">Market Structure</div><div className="panelSub">Technical map: support and resistance from today&apos;s price</div></div>
                 </div>
 
                 {/* Price line */}
@@ -1089,46 +1070,62 @@ export default function Page() {
                   {offHigh != null && <span style={{ fontSize:13, color:"#94a3b8" }}>From high <b style={{ color: offHigh > -5 ? "#cbd5e1" : offHigh > -10 ? "#fbbf24" : "#ff6b88" }}>{offHigh.toFixed(1)}%</b></span>}
                 </div>
 
-                {/* Price ladder */}
-                <div style={{ position:"relative", height:78, margin:"8px 10px 14px" }}>
-                  {/* average labels above the line */}
-                  {groups.map(g => (
-                    <div key={g.names.join("-")} style={{ position:"absolute", left:`${pos(g.level)}%`, top:0, transform:"translateX(-50%)", textAlign:"center", whiteSpace:"nowrap" }}>
-                      <div style={{ fontSize:11, fontWeight:700, color:"#cbd5e1" }}>{g.names.join("/")}</div>
-                    </div>
-                  ))}
-                  {/* track: red zone below the 200-DMA, green above */}
-                  <div style={{ position:"absolute", left:0, right:0, top:30, height:6, borderRadius:3,
-                    background: p200 == null ? "rgba(255,255,255,0.1)"
-                      : `linear-gradient(90deg, rgba(255,107,136,0.85) 0%, rgba(255,107,136,0.55) ${p200}%, rgba(255,255,255,0.12) ${p200}%, rgba(255,255,255,0.12) ${pTop}%, rgba(74,222,128,0.6) ${pTop}%, rgba(74,222,128,0.85) 100%)` }} />
-                  {p200 != null && p200 > 12 && <div style={{ position:"absolute", left:0, top:40, fontSize:9, fontWeight:700, letterSpacing:"0.08em", color:"rgba(255,107,136,0.8)" }}>RED ZONE · BELOW 200-DMA</div>}
-                  {/* ticks */}
-                  {avgs.map(a => (
-                    <div key={a.key} style={{ position:"absolute", left:`${pos(a.level)}%`, top:22, width:2, height:22, marginLeft:-1, background:"#e2e8f0", borderRadius:1 }} />
-                  ))}
-                  {/* level labels under the line */}
-                  {groups.map(g => (
-                    <div key={"l" + g.names.join("-")} style={{ position:"absolute", left:`${pos(g.level)}%`, top:52, transform:"translateX(-50%)", fontSize:11, color:"#94a3b8", whiteSpace:"nowrap" }}>{fmtWhole(g.level)}</div>
-                  ))}
-                  {/* S&P marker */}
-                  <div style={{ position:"absolute", left:`${pos(px)}%`, top:25, width:16, height:16, marginLeft:-8, borderRadius:"50%", background:"#f1f5f9", border:"3px solid #0b1020", boxShadow:"0 0 0 2px #f1f5f9" }} />
-                  <div style={{ position:"absolute", left:`${pos(px)}%`, top:0, transform:"translateX(-50%)", fontSize:11, fontWeight:800, color:"#f1f5f9", whiteSpace:"nowrap" }}>S&amp;P</div>
-                </div>
-
-                {/* Role tiles, nearest first */}
-                <div className="grid5" style={{ marginBottom:12 }}>
-                  {withRole.map(a => (
-                    <div key={a.key} className="tile" style={{ borderTop:`3px solid ${a.color}`, cursor: a.key === "200" ? "pointer" : "default" }} onClick={a.key === "200" ? () => setModal("dma200") : undefined}>
-                      <div className="lbl">{a.label}</div>
-                      <div style={{ fontSize:26, fontWeight:800, color:"#f1f5f9", marginTop:4 }}>{fmtWhole(a.level)}</div>
-                      <div style={{ display:"flex", alignItems:"center", gap:6, marginTop:4 }}>
-                        <span style={{ fontSize:12, fontWeight:800, letterSpacing:"0.06em", color:a.color, textTransform:"uppercase" }}>{a.role}</span>
-                        <span style={{ fontSize:14, fontWeight:700, color:a.arrowColor }}>{a.arrow}</span>
+                {/* Technical map: every level that matters, high to low, with
+                    the S&P slotted in where it trades. Above = resistance
+                    (red), below = support (green), within 1% = testing. */}
+                {(() => {
+                  type Row = { key: string; label: string; low: number; high?: number; note: string; kind: "dma" | "lance" | "plan" | "price"; arrow?: string; arrowColor?: string };
+                  const tl = marketData?.weekly_view?.techLevels;
+                  const addLvl: number | undefined = marketData?.weekly_view?.scenarios?.addEquityLevel;
+                  const rows: Row[] = [
+                    ...withRole.map(a => ({ key: "dma" + a.key, label: a.label, low: a.level, note: a.slope == null ? "" : a.slope > 0.02 ? "Rising" : a.slope < -0.02 ? "Falling" : "Flat", kind: "dma" as const, arrow: a.arrow, arrowColor: a.arrowColor })),
+                    ...((tl?.levels ?? []) as AnyObj[]).map((l: AnyObj, i: number) => ({ key: "l" + i, label: l.label, low: l.low, high: l.high, note: l.note, kind: "lance" as const })),
+                    ...(addLvl != null ? [{ key: "add", label: "Your add-equity level", low: addLvl, note: "Call Chris, rebalance to 50% equity", kind: "plan" as const }] : []),
+                    { key: "px", label: "S&P 500 now", low: px, note: "", kind: "price" as const },
+                  ];
+                  const mid = (r: Row) => r.high != null ? (r.low + r.high) / 2 : r.low;
+                  rows.sort((a, b) => mid(b) - mid(a));
+                  const fmtLvl = (r: Row) => r.high != null ? `${fmtWhole(r.low)}–${fmtWhole(r.high)}` : fmtWhole(r.low);
+                  return (
+                    <div style={{ margin:"10px 0 14px" }}>
+                      <div style={{ display:"grid", gridTemplateColumns:"26px minmax(0,1.6fr) 110px 70px 92px", gap:"0 10px", fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.06em", color:"#475569", padding:"0 0 6px" }}>
+                        <span /><span>Level</span><span style={{ textAlign:"right" }}>S&amp;P 500</span><span style={{ textAlign:"right" }}>vs now</span><span style={{ textAlign:"right" }}>Role</span>
                       </div>
-                      <div style={{ fontSize:12, color:"#94a3b8", marginTop:4 }}>{(() => { const g = ((px - a.level) / a.level) * 100; return `S&P ${fmtPct(g)} ${g >= 0 ? "above" : "below"}`; })()}</div>
+                      {rows.map((r, i) => {
+                        const isPx = r.kind === "price";
+                        const gap = ((mid(r) - px) / px) * 100;
+                        const testing = !isPx && Math.abs(gap) <= TEST_BAND;
+                        const role = isPx ? "" : r.kind === "plan" ? "Your plan" : testing ? "Testing" : gap > 0 ? "Resistance" : "Support";
+                        const color = isPx ? "#f1f5f9" : r.kind === "plan" ? "#93c5fd" : gap > 0 ? "#ff6b88" : "#4ade80";
+                        const railColor = mid(r) > px ? "rgba(255,107,136,0.45)" : "rgba(74,222,128,0.45)";
+                        return (
+                          <div key={r.key} onClick={r.key === "dma200" ? () => setModal("dma200") : undefined} style={{ display:"grid", gridTemplateColumns:"26px minmax(0,1.6fr) 110px 70px 92px", gap:"0 10px", alignItems:"center", minHeight:34, cursor: r.key === "dma200" ? "pointer" : "default", background: isPx ? "rgba(255,255,255,0.05)" : "transparent", borderRadius: isPx ? 6 : 0 }}>
+                            <div style={{ position:"relative", height:"100%", minHeight:34 }}>
+                              <div style={{ position:"absolute", left:12, top: i === 0 ? "50%" : 0, bottom: i === rows.length - 1 ? "50%" : 0, width:2, background: railColor }} />
+                              {isPx ? (
+                                <div style={{ position:"absolute", left:3, top:"50%", marginTop:-10, width:20, height:20, borderRadius:"50%", border:"2px solid #f1f5f9", background:"#0b1020", display:"flex", alignItems:"center", justifyContent:"center" }}>
+                                  <div style={{ width:8, height:8, borderRadius:"50%", background:"#f1f5f9" }} />
+                                </div>
+                              ) : (
+                                <div style={{ position:"absolute", left:8, top:"50%", marginTop:-5, width:10, height:10, borderRadius: r.kind === "dma" ? 2 : "50%", background:color, opacity: r.kind === "lance" ? 0.85 : 1 }} />
+                              )}
+                            </div>
+                            <div style={{ padding:"6px 0", minWidth:0 }}>
+                              <div style={{ fontSize:13, fontWeight: isPx || r.kind === "dma" ? 700 : 600, color: isPx ? "#f1f5f9" : "#e2e8f0" }}>
+                                {r.label}{r.arrow ? <span style={{ color:r.arrowColor, marginLeft:6 }}>{r.arrow}</span> : null}
+                              </div>
+                              {r.note && <div style={{ fontSize:11, color:"#64748b" }}>{r.note}</div>}
+                            </div>
+                            <div style={{ fontSize: isPx ? 16 : 13, fontWeight:700, color: isPx ? "#f1f5f9" : "#cbd5e1", textAlign:"right" }}>{fmtLvl(r)}</div>
+                            <div style={{ fontSize:12, color:"#94a3b8", textAlign:"right" }}>{isPx ? "" : `${gap > 0 ? "+" : "−"}${Math.abs(gap).toFixed(1)}%`}</div>
+                            <div style={{ fontSize:11, fontWeight:800, letterSpacing:"0.05em", textTransform:"uppercase", color: testing ? "#fbbf24" : color, textAlign:"right", paddingRight: isPx ? 8 : 0 }}>{role}</div>
+                          </div>
+                        );
+                      })}
+                      <div style={{ fontSize:11, color:"#475569", marginTop:6 }}>Squares are live moving averages. Circles are {tl?.source ?? "Lance's"} levels{tl?.asOf ? `, ${tl.asOf}` : ""}.</div>
                     </div>
-                  ))}
-                </div>
+                  );
+                })()}
 
                 {/* Insight as short numbered rules; death cross alert when the 50 is below the 200 */}
                 <div style={{ marginBottom: ck ? 12 : 0 }}>
@@ -1334,48 +1331,6 @@ export default function Page() {
                   </div>
                 </div>
               </div>
-              {/* 2027 outlook strip: M26's full-year 2027 return in Lance's
-                  bull, base and bear cases, on one scale with the Boldin
-                  plan line. Dynamic: once 2027 starts, actual YTD is locked
-                  in and only the rest of the year is projected. */}
-              {(() => {
-                const sc = marketData?.weekly_view?.scenarios;
-                if (!sc) return <div className="tile spanWide"><div className="lbl">M26 in 2027</div><div style={{ fontSize:13, color:"#64748b", marginTop:8 }}>Scenario data unavailable.</div></div>;
-                const cases: AnyObj[] = sc.cases ?? [];
-                const vals = [...cases.map((c: AnyObj) => c.portfolioPct as number), 0, ...(sc.scenarioYearStarted ? [sc.ytdScenarioYear as number] : [])];
-                const lo = Math.floor(Math.min(...vals) - 3);
-                const hi = Math.ceil(Math.max(...vals) + 3);
-                const x = (v: number) => `${((v - lo) / (hi - lo)) * 100}%`;
-                const caseColor: Record<string, string> = { bull:"#4ade80", base:"#fbbf24", bear:"#ff6b88" };
-                const pct = (v: number | null | undefined) => v == null ? "–" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
-                const order = ["bear", "base", "bull"];
-                const sorted = [...cases].sort((a: AnyObj, b: AnyObj) => order.indexOf(a.key) - order.indexOf(b.key));
-                return (
-                  <div className="tile spanWide">
-                    <div className="lbl">M26 in {sc.scenarioYear} · Lance&apos;s scenarios</div>
-                    <div style={{ position:"relative", height:62, margin:"10px 8px 0" }}>
-                      <div style={{ position:"absolute", top:26, left:0, right:0, height:4, background:"rgba(255,255,255,0.12)", borderRadius:2 }} />
-                      <div style={{ position:"absolute", top:16, left:x(0), width:1, height:24, background:"rgba(255,255,255,0.35)" }} />
-                      <div style={{ position:"absolute", top:18, left:x(sc.ytdScenarioYear ?? 0), width:20, height:20, marginLeft:-10, borderRadius:"50%", border:"2px solid #e2e8f0", background:"#0b1020", display:"flex", alignItems:"center", justifyContent:"center", zIndex:2 }}>
-                        <div style={{ width:8, height:8, borderRadius:"50%", background:"#e2e8f0" }} />
-                      </div>
-                      <div style={{ position:"absolute", top:0, left:x(sc.ytdScenarioYear ?? 0), transform:"translateX(-50%)", fontSize:10, color:"#e2e8f0", fontWeight:700, whiteSpace:"nowrap" }}>{sc.scenarioYearStarted ? `Now ${pct(sc.ytdScenarioYear)}` : "Now"}</div>
-                      {sorted.map((c: AnyObj) => (
-                        <div key={c.key} style={{ position:"absolute", top:21, left:x(c.portfolioPct), width:14, height:14, marginLeft:-7, borderRadius:"50%", background:caseColor[c.key] }} />
-                      ))}
-                    </div>
-                    <div style={{ display:"grid", gridTemplateColumns:"repeat(3, minmax(0,1fr))", gap:8, marginTop:6 }}>
-                      {sorted.map((c: AnyObj) => (
-                        <div key={c.key}>
-                          <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", color:"#64748b" }}>{c.name} · {c.prob}%</div>
-                          <div style={{ fontSize:20, fontWeight:700, color: c.key === "base" ? "#e2e8f0" : caseColor[c.key] }}>{pct(c.portfolioPct)}</div>
-                          <div style={{ fontSize:11, color:"#94a3b8" }}>S&amp;P ~{(c.projectedLevel ?? c.level).toLocaleString()} ({pct(c.vsTodayPct)})</div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })()}
             </div>
 
             {/* S&P 500 path: actual daily closes (left), then a cone from
