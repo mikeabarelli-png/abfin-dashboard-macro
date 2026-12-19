@@ -939,9 +939,59 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     { item: "Roll the Traditional IRA into the Rollover IRA (IRA to IRA, unaffected by the Rule of 55)", due: "2026-12-31", status: "open" },
     { item: "Alpine 401k ($143k): do NOT roll to an IRA (Rule of 55). Fees run ~1.1%/yr (~$1,500). Check Publicis 401k roll-ins and fees on NetBenefits, confirm another Transamerica quarter, then roll 401k to 401k", due: "2027-01-31", status: "open" },
     { item: "Set up the dedicated financial email, move accounts to it, freeze credit", due: "2026-12-31", status: "open" },
-    { item: "Gather plan inputs for Chris: spending estimate, Social Security statements, college costs, health insurance costs", due: "2027-01-15", status: "open" },
+    { item: "Gather plan inputs for Chris: spending estimate, Social Security statements, college costs, health insurance costs", due: "2027-01-15", status: "done" },
     { item: "Chris meeting: retirement-window plan (retiring 2028 to 2031, send the brief ahead), M27 draft, Spinnaker 401k, Rule of 55 bridge (Alpine and Publicis 401ks)", due: "2027-02-28", status: "open" },
   ];
+
+  // ═══ 2027 SCENARIOS (manual, from Lance's Bull Bear Report) ═══════════
+  // Lance's Dec 19 scenarios: EPS x P/E, measured from the Dec 18 close of
+  // ~7,303. He gives no odds. The probabilities are our blend of base rates
+  // (S&P beats +5% in a 12-month span a little over half the time, a 30%
+  // drop is roughly 1 year in 20) and Lance's backdrop (Fed still hiking,
+  // 10-year near 5%, AI capex risk). Judgment, not a forecast. Update when
+  // Lance publishes new scenarios.
+  const MANUAL_SCENARIOS = {
+    source: "Lance Roberts, Bull Bear Report",
+    asOf: "Dec 19 2026",
+    fromLevel: 7303,
+    cases: [
+      { key: "bull", name: "Bull", level: 7700, eps: 427.70, pe: 18, prob: 40, range: "7,700 or higher",
+        story: "Estimates hold and the Fed stops hiking" },
+      { key: "base", name: "Base", level: 6845, eps: 402, pe: 17, prob: 45, range: "about 6,000 to 7,700",
+        story: "A normal 5.9% earnings miss and a 17x multiple" },
+      { key: "bear", name: "Bear", level: 5130, eps: 342, pe: 15, prob: 15, range: "below about 6,000",
+        story: "AI capex slows, earnings fall 20%, likely a recession" },
+    ],
+  };
+  // Assumed full-year total return (%) for each non-stock M26 holding under
+  // each case, pro-rated for the part of the year still ahead. Bonds: yield
+  // plus price change (bear = recession, yields fall ~1.5 pts). Gold and
+  // managed futures tend to help in a bear market. Stocks are not in this
+  // table: they move from today's S&P to the scenario level, every equity
+  // fund with the S&P (intl and small caps could swing more), plus ~1.5%
+  // dividends a year.
+  const SCENARIO_ASSET_RETURNS: Record<string, { bull: number; base: number; bear: number }> = {
+    VTIP:   { bull: 4.0, base: 4.0,  bear: 3.0 },
+    SGOV:   { bull: 4.2, base: 4.3,  bear: 3.5 },
+    BND:    { bull: 5.0, base: 4.0,  bear: 9.0 },
+    VGIT:   { bull: 5.0, base: 4.0,  bear: 11.0 },
+    GLDM:   { bull: 0.0, base: 3.0,  bear: 10.0 },
+    DBMF:   { bull: 0.0, base: 2.0,  bear: 8.0 },
+  };
+  // Rough household total for dollar figures. Approximate, update as needed.
+  const MANUAL_HOUSEHOLD_VALUE = 2_500_000;
+  // Mike's buy-the-dip rule: at or below this S&P level, call Chris about
+  // adding equity. Rebalancing back to 50% would already buy ~10 pts of stock.
+  const MANUAL_ADD_EQUITY_LEVEL = 5100;
+  // Lance's early warning for the bear case: 2-year Treasury below 4.25%.
+  const BEAR_SIGNAL_2Y = 4.25;
+  // Boldin retirement plan: average annual return the plan needs.
+  const MANUAL_BOLDIN_TARGET = 5.92;
+  // Rough long-run expected return for M26, for context next to the
+  // one-year scenarios: stocks ~7.5%, bonds and cash ~4.3% (today's
+  // yields), alts ~3%. 0.5*7.5 + 0.4*4.3 + 0.1*3 = ~5.8%.
+  const M26_LONG_RUN_EXPECTED = 5.8;
+  // ═══════════════════════════════════════════════════════════════════
   // ═══════════════════════════════════════════════════════════════════
 
   // Started before the main batch so they run in parallel with it.
@@ -955,6 +1005,7 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   // Daily effective fed funds. FEDFUNDS (below) is a monthly average, so it
   // lags a rate move by up to a month. DFF picks up a hike within a day.
   const dffP = fetchFred("DFF");
+  const dgs2P = fetchFred("DGS2");   // 2-year yield, Lance's bear-case signal
   const aaiiP = fetchAaii();
   const [
     [spx, qqq, vix, dxy, putCall, fredReal10y, fredNom10y, fredHY, fredYC, fredFedFunds, fredBreakeven, peData, capeData, fearGreedData, ivyVTI, ivyVEU, ivyIEF, ivyVNQ, ivyDBC, fredWALCL, djt, brent, breadthResult],
@@ -1803,8 +1854,9 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   // Consensus = simple average of the scored models: trend (Graded Ivy US
   // and Intl blended by MANUAL_EQUITY_MIX), Roberts and Credit. ROAR is
   // tracked separately and never enters it.
-  const [spxWeekly, spxMonthly, veaDaily, fredDff, aaiiRes] = await Promise.all([spxWeeklyP, spxMonthlyP, veaDailyP, dffP, aaiiP]);
+  const [spxWeekly, spxMonthly, veaDaily, fredDff, aaiiRes, fredDgs2] = await Promise.all([spxWeeklyP, spxMonthlyP, veaDailyP, dffP, aaiiP, dgs2P]);
   if (fredDff.error) diagnostics["dff"] = fredDff.error;
+  if (fredDgs2.error) diagnostics["dgs2"] = fredDgs2.error;
   // AAII: live reading, or the manual fallback. Stale = the survey page has
   // not moved in more than 10 days (normally it updates every Thursday).
   const aaiiLive = !("error" in aaiiRes);
@@ -2331,6 +2383,72 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     ? `Estimates up ${MANUAL_EARNINGS.revisionPct}% while prices fell. No bear market without falling earnings.`
     : earnings.tone === "yellow" ? "Estimates stalled. Watch Q4 guidance." : "Estimates being cut. That's how corrections become bear markets.", tone: earnings.tone });
   watchList.push({ label: "Fed", text: `At ${MANUAL_FED_TARGET.low.toFixed(2)}-${MANUAL_FED_TARGET.high.toFixed(2)}% (${MANUAL_FED_TARGET.lastMove}). ${MANUAL_FED_NEXT_MOVE.hikeOdds}% odds of another hike in ${MANUAL_FED_NEXT_MOVE.meetingShort}. Dots point to ${MANUAL_FED_TARGET.dotsNextYear}% by end of ${MANUAL_FED_TARGET.dotsYear}.`, tone: fed.tone });
+  // 2027 scenarios: M26's full-year 2027 return in each case. Dynamic:
+  // full year = (1 + 2027 YTD actual) x (1 + rest-of-year projection) - 1.
+  // Rest of year: stocks move from today's S&P to the scenario's year-end
+  // level (plus dividends for the time left), other holdings earn their
+  // assumed annual return pro-rated for the time left. Before 2027 starts,
+  // YTD is 0 and the whole year is projection. By June, half the year is
+  // locked in from actuals and the three outcomes narrow on their own.
+  const M26_EQUITY = ["SCHD", "VEA", "VTI", "VTWO", "VIGI"];
+  const SCENARIO_YEAR = 2027;
+  const nowMs = Date.now();
+  const yearEndMs = Date.UTC(SCENARIO_YEAR + 1, 0, 1);
+  const yearStartMs = Date.UTC(SCENARIO_YEAR, 0, 1);
+  const scenarioYearStarted = nowMs >= yearStartMs;
+  const remainingFrac = Math.max(0, Math.min(1, (yearEndMs - nowMs) / (yearEndMs - yearStartMs)));
+  const ytdScenarioYear: number = scenarioYearStarted ? (m2YtdPct ?? 0) : 0;
+  const spxForScenarios: number = spxPrice ?? MANUAL_SCENARIOS.fromLevel;
+  const scenarioRest = (k: "bull" | "base" | "bear", level: number): { total: number; equity: number } => {
+    const equity = ((level / spxForScenarios) - 1) * 100 + 1.5 * remainingFrac;
+    let total = 0;
+    for (const [ticker, w] of Object.entries(m2Weights)) {
+      const r = M26_EQUITY.includes(ticker) ? equity : (SCENARIO_ASSET_RETURNS[ticker]?.[k] ?? 0) * remainingFrac;
+      total += w * r;
+    }
+    return { total, equity };
+  };
+  const m26EquityWeight = M26_EQUITY.reduce((sum, t) => sum + (m2Weights[t] ?? 0), 0);
+  const scenarioCases = MANUAL_SCENARIOS.cases.map((c) => {
+    const k = c.key as "bull" | "base" | "bear";
+    const rest = scenarioRest(k, c.level);
+    const fullYear = ((1 + ytdScenarioYear / 100) * (1 + rest.total / 100) - 1) * 100;
+    const portfolioPct = Math.round(fullYear * 10) / 10;
+    const eqAfter = m26EquityWeight * (1 + rest.equity / 100);
+    const equityShareAfter = eqAfter / (1 + rest.total / 100);
+    return {
+      ...c,
+      spxMovePct: Math.round(((c.level - MANUAL_SCENARIOS.fromLevel) / MANUAL_SCENARIOS.fromLevel) * 1000) / 10,
+      vsTodayPct: spxPrice != null ? Math.round(((c.level - spxPrice) / spxPrice) * 1000) / 10 : null,
+      portfolioPct,
+      portfolioDollars: Math.round((MANUAL_HOUSEHOLD_VALUE * portfolioPct) / 100 / 1000) * 1000,
+      equitySharePct: Math.round(equityShareAfter * 1000) / 10,
+    };
+  });
+  const scenarioExpectedPct = Math.round(
+    scenarioCases.reduce((sum, c) => sum + (c.prob / 100) * c.portfolioPct, 0) * 10) / 10;
+  const scenarios = {
+    source: MANUAL_SCENARIOS.source,
+    asOf: MANUAL_SCENARIOS.asOf,
+    fromLevel: MANUAL_SCENARIOS.fromLevel,
+    spxNow: spxPrice != null ? Math.round(spxPrice) : null,
+    householdValue: MANUAL_HOUSEHOLD_VALUE,
+    cases: scenarioCases,
+    expectedPct: scenarioExpectedPct,
+    addEquityLevel: MANUAL_ADD_EQUITY_LEVEL,
+    addEquityDistancePct: spxPrice != null ? Math.round(((MANUAL_ADD_EQUITY_LEVEL - spxPrice) / spxPrice) * 1000) / 10 : null,
+    twoYear: fredDgs2.value,
+    twoYearSignal: BEAR_SIGNAL_2Y,
+    twoYearTriggered: fredDgs2.value != null ? fredDgs2.value < BEAR_SIGNAL_2Y : null,
+    m26YtdPct: m2YtdPct != null ? Math.round(m2YtdPct * 10) / 10 : null,
+    scenarioYear: SCENARIO_YEAR,
+    scenarioYearStarted,
+    ytdScenarioYear: Math.round(ytdScenarioYear * 10) / 10,
+    yearLeftPct: Math.round(remainingFrac * 100),
+    boldinTarget: MANUAL_BOLDIN_TARGET,
+    longRunExpected: M26_LONG_RUN_EXPECTED,
+  };
+
   const weeklyView = {
     story: storyParts.join(" "),
     badge,
@@ -2344,6 +2462,7 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     context,
     calendar: MANUAL_CALENDAR,
     actions: MANUAL_ACTIONS,
+    scenarios,
     asOf: new Date().toISOString(),
   };
 
