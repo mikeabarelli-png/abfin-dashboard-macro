@@ -1116,7 +1116,7 @@ export default function Page() {
                 </div>
 
                 {/* Role tiles, nearest first */}
-                <div className="grid4" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(150px, 1fr))", gap:10, marginBottom:12 }}>
+                <div className="grid5" style={{ marginBottom:12 }}>
                   {withRole.map(a => (
                     <div key={a.key} className="tile" style={{ borderTop:`3px solid ${a.color}`, cursor: a.key === "200" ? "pointer" : "default" }} onClick={a.key === "200" ? () => setModal("dma200") : undefined}>
                       <div className="lbl">{a.label}</div>
