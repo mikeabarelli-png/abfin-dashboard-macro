@@ -2385,9 +2385,9 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   watchList.push({ label: "Fed", text: `At ${MANUAL_FED_TARGET.low.toFixed(2)}-${MANUAL_FED_TARGET.high.toFixed(2)}% (${MANUAL_FED_TARGET.lastMove}). ${MANUAL_FED_NEXT_MOVE.hikeOdds}% odds of another hike in ${MANUAL_FED_NEXT_MOVE.meetingShort}. Dots point to ${MANUAL_FED_TARGET.dotsNextYear}% by end of ${MANUAL_FED_TARGET.dotsYear}.`, tone: fed.tone });
   // 2027 scenarios: M26's full-year 2027 return in each case. Dynamic:
   // full year = (1 + 2027 YTD actual) x (1 + rest-of-year projection) - 1.
-  // Rest of year: stocks move from today's S&P to the scenario's year-end
-  // level (plus dividends for the time left), other holdings earn their
-  // assumed annual return pro-rated for the time left. Before 2027 starts,
+  // Rest of year: stocks follow the scenario's full-year pace for the time
+  // left (plus dividends), other holdings earn their assumed annual return
+  // pro-rated for the time left. Before 2027 starts,
   // YTD is 0 and the whole year is projection. By June, half the year is
   // locked in from actuals and the three outcomes narrow on their own.
   const M26_EQUITY = ["SCHD", "VEA", "VTI", "VTWO", "VIGI"];
@@ -2399,14 +2399,19 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   const remainingFrac = Math.max(0, Math.min(1, (yearEndMs - nowMs) / (yearEndMs - yearStartMs)));
   const ytdScenarioYear: number = scenarioYearStarted ? (m2YtdPct ?? 0) : 0;
   const spxForScenarios: number = spxPrice ?? MANUAL_SCENARIOS.fromLevel;
-  const scenarioRest = (k: "bull" | "base" | "bear", level: number): { total: number; equity: number } => {
-    const equity = ((level / spxForScenarios) - 1) * 100 + 1.5 * remainingFrac;
+  // Each scenario is a full-year pace (Lance's level vs his starting level),
+  // applied to the share of the year still ahead, from today's S&P. So the
+  // range is wide in January and narrows toward December (a funnel).
+  const scenarioRest = (k: "bull" | "base" | "bear", level: number): { total: number; equity: number; projectedLevel: number } => {
+    const annualMove = level / MANUAL_SCENARIOS.fromLevel - 1;
+    const projectedLevel = spxForScenarios * (1 + annualMove * remainingFrac);
+    const equity = annualMove * remainingFrac * 100 + 1.5 * remainingFrac;
     let total = 0;
     for (const [ticker, w] of Object.entries(m2Weights)) {
       const r = M26_EQUITY.includes(ticker) ? equity : (SCENARIO_ASSET_RETURNS[ticker]?.[k] ?? 0) * remainingFrac;
       total += w * r;
     }
-    return { total, equity };
+    return { total, equity, projectedLevel };
   };
   const m26EquityWeight = M26_EQUITY.reduce((sum, t) => sum + (m2Weights[t] ?? 0), 0);
   const scenarioCases = MANUAL_SCENARIOS.cases.map((c) => {
@@ -2419,7 +2424,8 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     return {
       ...c,
       spxMovePct: Math.round(((c.level - MANUAL_SCENARIOS.fromLevel) / MANUAL_SCENARIOS.fromLevel) * 1000) / 10,
-      vsTodayPct: spxPrice != null ? Math.round(((c.level - spxPrice) / spxPrice) * 1000) / 10 : null,
+      projectedLevel: Math.round(rest.projectedLevel),
+      vsTodayPct: spxPrice != null ? Math.round(((rest.projectedLevel - spxPrice) / spxPrice) * 1000) / 10 : null,
       portfolioPct,
       portfolioDollars: Math.round((MANUAL_HOUSEHOLD_VALUE * portfolioPct) / 100 / 1000) * 1000,
       equitySharePct: Math.round(equityShareAfter * 1000) / 10,
