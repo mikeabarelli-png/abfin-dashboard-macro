@@ -985,6 +985,22 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   const MANUAL_ADD_EQUITY_LEVEL = 5100;
   // Lance's early warning for the bear case: 2-year Treasury below 4.25%.
   const BEAR_SIGNAL_2Y = 4.25;
+  // ═══ TECHNICAL MAP (manual, from Lance's Bull Bear Report) ════════════
+  // Fixed levels Lance names. The 20/50/200-DMAs are added live on the page,
+  // so they are not listed here. Update from the Saturday digest.
+  const MANUAL_TECH_LEVELS = {
+    source: "Lance Roberts, Bull Bear Report",
+    asOf: "Dec 19 2026",
+    levels: [
+      { label: "Measured-move target", low: 7970, note: "Only if the neckline clears and holds" },
+      { label: "Record close (Oct 6)", low: 7819, note: "" },
+      { label: "Double-bottom neckline", low: 7427, high: 7462, note: "Target 2, with the 61.8% retracement" },
+      { label: "50% retracement", low: 7352, note: "Target 1, just under the 200-DMA" },
+      { label: "38.2% retracement", low: 7242, note: "First support" },
+      { label: "Double bottom", low: 6883, note: "Nov 20 low, Dec 16 retest. Your risk line" },
+      { label: "April 7 close", low: 6617, note: "Next stop if 6,883 breaks" },
+    ] as { label: string; low: number; high?: number; note: string }[],
+  };
   // Boldin retirement plan: average annual return the plan needs.
   const MANUAL_BOLDIN_TARGET = 5.92;
   // Rough long-run expected return for M26, for context next to the
@@ -2476,6 +2492,7 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     calendar: MANUAL_CALENDAR,
     actions: MANUAL_ACTIONS,
     scenarios,
+    techLevels: MANUAL_TECH_LEVELS,
     asOf: new Date().toISOString(),
   };
 
