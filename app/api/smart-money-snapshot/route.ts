@@ -983,6 +983,9 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   // Mike's buy-the-dip rule: at or below this S&P level, call Chris about
   // adding equity. Rebalancing back to 50% would already buy ~10 pts of stock.
   const MANUAL_ADD_EQUITY_LEVEL = 5100;
+  // LPL Research Outlook 2027: year-end fair value 8,150-8,250 (midpoint).
+  // Shown as a reference tick on the cone chart, since it's Chris's firm.
+  const MANUAL_LPL_TARGET = { level: 8200, label: "LPL", asOf: "Dec 2026" };
   // Lance's early warning for the bear case: 2-year Treasury below 4.25%.
   const BEAR_SIGNAL_2Y = 4.25;
   // ═══ TECHNICAL MAP (manual, from Lance's Bull Bear Report) ════════════
@@ -2458,6 +2461,7 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     cases: scenarioCases,
     expectedPct: scenarioExpectedPct,
     addEquityLevel: MANUAL_ADD_EQUITY_LEVEL,
+    lplTarget: MANUAL_LPL_TARGET,
     addEquityDistancePct: spxPrice != null ? Math.round(((MANUAL_ADD_EQUITY_LEVEL - spxPrice) / spxPrice) * 1000) / 10 : null,
     twoYear: fredDgs2.value,
     twoYearSignal: BEAR_SIGNAL_2Y,
