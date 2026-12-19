@@ -1345,8 +1345,7 @@ export default function Page() {
               const t0 = sc.spxPathStartMs as number, t1 = sc.yearEndMs as number;
               const ends = cases.map((c: AnyObj) => c.projectedLevel as number);
               const lo = Math.min(...path.map(p => p.c), ...ends) * 0.97;
-              const lpl: { level: number; label: string } | undefined = sc.lplTarget;
-              const hi = Math.max(...path.map(p => p.c), ...ends, lpl?.level ?? 0) * 1.02;
+              const hi = Math.max(...path.map(p => p.c), ...ends) * 1.02;
               const W = 1000, H = 280, L = 56, R = 210, T = 16, B = 28;
               const X = (t: number) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
               const Y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
@@ -1394,17 +1393,19 @@ export default function Page() {
                           <text x={X(t1) + 12} y={Y(c.projectedLevel) + 14} fontSize="11" fill="#94a3b8">M26 {pct(c.portfolioPct)} · {c.prob}% odds</text>
                         </g>
                       ))}
-                      {lpl && (
-                        <g>
-                          <line x1={X(t1) - 8} x2={X(t1) + 8} y1={Y(lpl.level)} y2={Y(lpl.level)} stroke="#93c5fd" strokeWidth="2" />
-                          <text x={X(t1) + 12} y={Y(lpl.level) + 4} fontSize="12" fontWeight="700" fill="#93c5fd">{lpl.label} {lpl.level.toLocaleString()}</text>
-                        </g>
-                      )}
                       <path d={line} fill="none" stroke="#e2e8f0" strokeWidth="2" />
                       <circle cx={X(now.t)} cy={Y(now.c)} r="9" fill="#0b1020" stroke="#e2e8f0" strokeWidth="2" />
                       <circle cx={X(now.t)} cy={Y(now.c)} r="4" fill="#e2e8f0" />
                       <text x={X(now.t)} y={Y(now.c) - 16} textAnchor="middle" fontSize="12" fontWeight="700" fill="#e2e8f0">{now.c.toLocaleString()}</text>
                     </svg>
+                    {(sc.lockedBase ?? []).length > 0 && (
+                      <div style={{ fontSize:12, color:"#94a3b8", marginTop:6, paddingTop:8, borderTop:"1px solid rgba(255,255,255,0.06)" }}>
+                        <b style={{ color:"#cbd5e1" }}>{sc.scenarioYear} base cases, locked Dec 19:</b>{" "}
+                        {(sc.lockedBase as { label: string; level: number }[]).map((b, i) => (
+                          <span key={b.label}>{i > 0 ? " · " : ""}{b.label} <b style={{ color:"#e2e8f0" }}>{b.level.toLocaleString()}</b></span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </>
               );
