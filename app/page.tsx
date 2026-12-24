@@ -1392,8 +1392,8 @@ export default function Page() {
                         <g key={c.key}>
                           <line x1={X(now.t)} y1={Y(now.c)} x2={X(t1)} y2={Y(c.projectedLevel)} stroke={caseColor[c.key]} strokeWidth="1.5" strokeDasharray="5 4" />
                           <circle cx={X(t1)} cy={Y(c.projectedLevel)} r="5" fill={caseColor[c.key]} />
-                          <text x={X(t1) + 12} y={Y(c.projectedLevel) - 2} fontSize="13" fontWeight="700" fill={caseColor[c.key]}>{c.name} {Math.round(c.projectedLevel).toLocaleString()}</text>
-                          <text x={X(t1) + 12} y={Y(c.projectedLevel) + 14} fontSize="11" fill="#94a3b8">M26 {pct(c.portfolioPct)} · {c.prob}% odds</text>
+                          <text x={X(t1) + 12} y={Y(c.projectedLevel) - 2} fontSize="13" fontWeight="700" fill={caseColor[c.key]}>{c.name} {Math.round(c.projectedLevel).toLocaleString()} · {c.prob}%</text>
+                          <text x={X(t1) + 12} y={Y(c.projectedLevel) + 14} fontSize="11" fill="#cbd5e1">S&amp;P {pct(c.spxYearPct)} → M26 <tspan fontWeight="700" fill={caseColor[c.key]}>{pct(c.portfolioPct)}</tspan></text>
                         </g>
                       ))}
                       {[{ pts: d200, col: "#ef4444", lbl: "200-DMA" }, { pts: d50, col: "#facc15", lbl: "50-DMA" }].map(m => m.pts.length > 1 && (
