@@ -1426,6 +1426,27 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   const m27OneYearPct = blendOneYear(m27Components);
   const m27FiveYearPct = blendFiveYear(m27Components);
 
+  // "M27 v1" — the original M27 watch draft (Dec 12 2026), kept alongside
+  // M27v2 for comparison through 2027. Same equity as M26. SGOV/VTIP into
+  // VGIT 15 / BND 7, gold 5 -> 3. 50% equity / 42% fixed income / 8% alts.
+  const m27v1Weights: Record<string, number> = {
+    SCHD: 0.15, VEA: 0.15, VTI: 0.10, VTWO: 0.05, VIGI: 0.05,
+    SGOV: 0.10, VTIP: 0.10, BND: 0.07, VGIT: 0.15,
+    GLDM: 0.03, DBMF: 0.05,
+  };
+  const m27v1Components: { ticker: string; weight: number; ytd: number | null; today: number | null }[] =
+    Object.entries(m27v1Weights).map(([ticker, weight]) => ({
+      ticker, weight,
+      ytd: positions[ticker]?.ytdReturnPct ?? null,
+      today: positions[ticker]?.dailyChangePct ?? null,
+    }));
+  const m27v1YtdPct: number | null = m27v1Components.every((c) => c.ytd != null)
+    ? m27v1Components.reduce((sum, c) => sum + (c.ytd as number) * c.weight, 0) : null;
+  const m27v1TodayPct: number | null = m27v1Components.every((c) => c.today != null)
+    ? m27v1Components.reduce((sum, c) => sum + (c.today as number) * c.weight, 0) : null;
+  const m27v1OneYearPct = blendOneYear(m27v1Components);
+  const m27v1FiveYearPct = blendFiveYear(m27v1Components);
+
   // "L27" — Mike's translation of LPL Research's Outlook 2027 (STAAC views,
   // Dec 2026) into tracked ETFs, held at the 50% equity cap. Not an LPL
   // model: equity split at LPL's new 75/25 US/intl benchmark with value,
@@ -2894,6 +2915,13 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
         one_year_return_pct: m27OneYearPct,
         five_year_return_pct: m27FiveYearPct,
         components: serializeComponents(m27Components),
+      },
+      m27v1: {
+        ytd_return_pct: m27v1YtdPct,
+        today_change_pct: m27v1TodayPct,
+        one_year_return_pct: m27v1OneYearPct,
+        five_year_return_pct: m27v1FiveYearPct,
+        components: serializeComponents(m27v1Components),
       },
       l27: {
         ytd_return_pct: l27YtdPct,
