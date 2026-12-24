@@ -2438,13 +2438,13 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   const remainingFrac = Math.max(0, Math.min(1, (yearEndMs - nowMs) / (yearEndMs - yearStartMs)));
   const ytdScenarioYear: number = scenarioYearStarted ? (m2YtdPct ?? 0) : 0;
   const spxForScenarios: number = spxPrice ?? MANUAL_SCENARIOS.fromLevel;
-  // Each scenario is a full-year pace (Lance's level vs his starting level),
-  // applied to the share of the year still ahead, from today's S&P. So the
-  // range is wide in January and narrows toward December (a funnel).
+  // Each scenario is Lance's published year-end level, used as-is. Stocks
+  // move from today's S&P to that level (plus dividends for the time left),
+  // so the dashboard and the digest show the same targets. They change only
+  // when Lance publishes new ones.
   const scenarioRest = (k: "bull" | "base" | "bear", level: number): { total: number; equity: number; projectedLevel: number } => {
-    const annualMove = level / MANUAL_SCENARIOS.fromLevel - 1;
-    const projectedLevel = spxForScenarios * (1 + annualMove * remainingFrac);
-    const equity = annualMove * remainingFrac * 100 + 1.5 * remainingFrac;
+    const projectedLevel = level;
+    const equity = (level / spxForScenarios - 1) * 100 + 1.5 * remainingFrac;
     let total = 0;
     for (const [ticker, w] of Object.entries(m2Weights)) {
       const r = M26_EQUITY.includes(ticker) ? equity : (SCENARIO_ASSET_RETURNS[ticker]?.[k] ?? 0) * remainingFrac;
@@ -2452,6 +2452,11 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     }
     return { total, equity, projectedLevel };
   };
+  // S&P level the year's % change is measured from: the last close before
+  // Jan 1 once the year has started, otherwise today's price.
+  const spxYearStartLevel: number = scenarioYearStarted
+    ? (() => { let v = spxForScenarios; spxLong.timestamps.forEach((t, i) => { if (t * 1000 < yearStartMs) v = spxLong.closes[i]; }); return v; })()
+    : spxForScenarios;
   const m26EquityWeight = M26_EQUITY.reduce((sum, t) => sum + (m2Weights[t] ?? 0), 0);
   const scenarioCases = MANUAL_SCENARIOS.cases.map((c) => {
     const k = c.key as "bull" | "base" | "bear";
@@ -2464,6 +2469,7 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
       ...c,
       spxMovePct: Math.round(((c.level - MANUAL_SCENARIOS.fromLevel) / MANUAL_SCENARIOS.fromLevel) * 1000) / 10,
       projectedLevel: Math.round(rest.projectedLevel),
+      spxYearPct: Math.round((c.level / spxYearStartLevel - 1) * 1000) / 10,
       vsTodayPct: spxPrice != null ? Math.round(((rest.projectedLevel - spxPrice) / spxPrice) * 1000) / 10 : null,
       portfolioPct,
       portfolioDollars: Math.round((MANUAL_HOUSEHOLD_VALUE * portfolioPct) / 100 / 1000) * 1000,
