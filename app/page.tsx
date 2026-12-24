@@ -1344,8 +1344,11 @@ export default function Page() {
               const now = path[path.length - 1];
               const t0 = sc.spxPathStartMs as number, t1 = sc.yearEndMs as number;
               const ends = cases.map((c: AnyObj) => c.projectedLevel as number);
-              const lo = Math.min(...path.map(p => p.c), ...ends) * 0.97;
-              const hi = Math.max(...path.map(p => p.c), ...ends) * 1.02;
+              
+              const d50: { t: number; v: number }[] = sc.spxDma50Path ?? [];
+              const d200: { t: number; v: number }[] = sc.spxDma200Path ?? [];
+              const lo = Math.min(...path.map(p => p.c), ...ends, ...d50.map(p => p.v), ...d200.map(p => p.v)) * 0.97;
+              const hi = Math.max(...path.map(p => p.c), ...ends, ...d50.map(p => p.v), ...d200.map(p => p.v)) * 1.02;
               const W = 1000, H = 280, L = 56, R = 210, T = 16, B = 28;
               const X = (t: number) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
               const Y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
@@ -1391,6 +1394,12 @@ export default function Page() {
                           <circle cx={X(t1)} cy={Y(c.projectedLevel)} r="5" fill={caseColor[c.key]} />
                           <text x={X(t1) + 12} y={Y(c.projectedLevel) - 2} fontSize="13" fontWeight="700" fill={caseColor[c.key]}>{c.name} {Math.round(c.projectedLevel).toLocaleString()}</text>
                           <text x={X(t1) + 12} y={Y(c.projectedLevel) + 14} fontSize="11" fill="#94a3b8">M26 {pct(c.portfolioPct)} · {c.prob}% odds</text>
+                        </g>
+                      ))}
+                      {[{ pts: d200, col: "#ef4444", lbl: "200-DMA" }, { pts: d50, col: "#facc15", lbl: "50-DMA" }].map(m => m.pts.length > 1 && (
+                        <g key={m.lbl}>
+                          <path d={m.pts.map((p, i) => `${i ? "L" : "M"}${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ")} fill="none" stroke={m.col} strokeWidth="1.5" opacity="0.8" />
+                          <text x={X(m.pts[0].t) + 4} y={Y(m.pts[0].v) + (m.lbl === "200-DMA" ? 14 : -6)} fontSize="11" fontWeight="700" fill={m.col}>{m.lbl}</text>
                         </g>
                       ))}
                       <path d={line} fill="none" stroke="#e2e8f0" strokeWidth="2" />
