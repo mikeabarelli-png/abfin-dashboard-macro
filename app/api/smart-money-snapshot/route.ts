@@ -264,6 +264,18 @@ function parseAaii(html: string): AaiiReading | { error: string } {
   return reading;
 }
 
+// Rolling simple moving average, returned only for points on or after fromMs.
+function rollingDma(closes: number[], timestamps: number[], n: number, fromMs: number): { t: number; v: number }[] {
+  const out: { t: number; v: number }[] = [];
+  let sum = 0;
+  for (let i = 0; i < closes.length; i++) {
+    sum += closes[i];
+    if (i >= n) sum -= closes[i - n];
+    if (i >= n - 1 && timestamps[i] * 1000 >= fromMs) out.push({ t: timestamps[i] * 1000, v: Math.round(sum / n) });
+  }
+  return out;
+}
+
 async function fetchFred(seriesId: string, limit = 1, compareIndex = 1): Promise<{ value: number | null; prev: number | null; error?: string }> {
   const apiKey = process.env.FRED_API_KEY;
   if (!apiKey) return { value: null, prev: null, error: "FRED_API_KEY not set" };
@@ -1020,6 +1032,8 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
 
   // Started before the main batch so they run in parallel with it.
   const spxWeeklyP = fetchChart("^GSPC", 3660, "1wk");
+  // ~2 years of daily closes so the 200-DMA can be drawn across a full year.
+  const spxLongP = fetchChart("^GSPC", 760);
   const veaDailyP = fetchChart("VEA", 420);   // Graded Ivy · Intl
   const spxMonthlyP = fetchChart("^GSPC", 5480, "1mo");
   const claimsP = fetchFred("ICSA", 14, 13);
@@ -1878,7 +1892,8 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   // Consensus = simple average of the scored models: trend (Graded Ivy US
   // and Intl blended by MANUAL_EQUITY_MIX), Roberts and Credit. ROAR is
   // tracked separately and never enters it.
-  const [spxWeekly, spxMonthly, veaDaily, fredDff, aaiiRes, fredDgs2] = await Promise.all([spxWeeklyP, spxMonthlyP, veaDailyP, dffP, aaiiP, dgs2P]);
+  const [spxWeekly, spxMonthly, veaDaily, fredDff, aaiiRes, fredDgs2, spxLong] = await Promise.all([spxWeeklyP, spxMonthlyP, veaDailyP, dffP, aaiiP, dgs2P, spxLongP]);
+  if (spxLong.error) diagnostics["spx_long"] = spxLong.error;
   if (fredDff.error) diagnostics["dff"] = fredDff.error;
   if (fredDgs2.error) diagnostics["dgs2"] = fredDgs2.error;
   // AAII: live reading, or the manual fallback. Stale = the survey page has
@@ -2481,6 +2496,10 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
       .map((t, i) => ({ t: t * 1000, c: Math.round(spx.closes[i]) }))
       .filter((pt) => pt.t >= nowMs - 365 * 86400000),
     spxPathStartMs: nowMs - 365 * 86400000,
+    // 50- and 200-day moving averages over the same 12 months, from the
+    // longer daily series. Unix ms + value.
+    spxDma50Path: rollingDma(spxLong.closes, spxLong.timestamps, 50, nowMs - 365 * 86400000),
+    spxDma200Path: rollingDma(spxLong.closes, spxLong.timestamps, 200, nowMs - 365 * 86400000),
     yearEndMs,
     boldinTarget: MANUAL_BOLDIN_TARGET,
     longRunExpected: M26_LONG_RUN_EXPECTED,
