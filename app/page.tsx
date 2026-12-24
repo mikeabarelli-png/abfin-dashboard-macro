@@ -504,6 +504,10 @@ export default function Page() {
   const m27TodayPct = getNum(metrics?.m27?.today_change_pct, marketData?.m27?.today_change_pct);
   const m27OneYearPct = getNum(metrics?.m27?.one_year_return_pct, marketData?.m27?.one_year_return_pct);
   const m27FiveYearPct = getNum(metrics?.m27?.five_year_return_pct, marketData?.m27?.five_year_return_pct);
+  const m27v1YtdPct = getNum(metrics?.m27v1?.ytd_return_pct, marketData?.m27v1?.ytd_return_pct);
+  const m27v1TodayPct = getNum(metrics?.m27v1?.today_change_pct, marketData?.m27v1?.today_change_pct);
+  const m27v1OneYearPct = getNum(metrics?.m27v1?.one_year_return_pct, marketData?.m27v1?.one_year_return_pct);
+  const m27v1FiveYearPct = getNum(metrics?.m27v1?.five_year_return_pct, marketData?.m27v1?.five_year_return_pct);
   const l27YtdPct = getNum(metrics?.l27?.ytd_return_pct, marketData?.l27?.ytd_return_pct);
   const l27TodayPct = getNum(metrics?.l27?.today_change_pct, marketData?.l27?.today_change_pct);
   const l27OneYearPct = getNum(metrics?.l27?.one_year_return_pct, marketData?.l27?.one_year_return_pct);
@@ -626,6 +630,12 @@ export default function Page() {
       subtitle: "Mike's dial-back of C1 IRA — same fund selection, VTWO cut from 10% to 5%, GLDM/DBMF each doubled to 5%. 50% equity / 40% fixed income / 10% alts.",
       ytd: m2YtdPct, today: m2TodayPct, oneYear: m2OneYearPct, fiveYear: m2FiveYearPct,
       components: apiComponents(metrics?.m2 ?? marketData?.m2),
+    },
+    m27v1: {
+      title: "M27 50/42/8 · original draft",
+      subtitle: "The original M27 watch draft from Dec 12, kept to compare against M27v2 through 2027. Same equity sleeve as M26. Gold trimmed to 3% and 10 points of SGOV and VTIP moved into intermediate bonds (VGIT 15%, BND 7%). 50% equity / 42% fixed income / 8% alts.",
+      ytd: m27v1YtdPct, today: m27v1TodayPct, oneYear: m27v1OneYearPct, fiveYear: m27v1FiveYearPct,
+      components: apiComponents(metrics?.m27v1 ?? marketData?.m27v1),
     },
     m27: {
       title: "M27v2 50/40/10 · 2027 target",
@@ -1443,6 +1453,26 @@ export default function Page() {
               Watch for 2027
             </div>
             <div className="grid5" style={{ marginBottom:16 }}>
+              <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("m27v1"); }}>
+                <div className="lbl">M27 50/42/8 YTD <span style={{ color:"#93c5fd", fontWeight:700 }}>· original</span></div>
+                <div className="valHero">
+                  {m27v1YtdPct != null ? `${m27v1YtdPct >= 0 ? "+" : ""}${m27v1YtdPct.toFixed(1)}%` : "—"}
+                </div>
+                <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", columnGap:8, rowGap:3, marginTop:8 }}>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>Today</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: m27v1TodayPct == null ? "#cbd5e1" : m27v1TodayPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {m27v1TodayPct != null ? `${m27v1TodayPct >= 0 ? "+" : ""}${m27v1TodayPct.toFixed(1)}%` : "—"}
+                  </div>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>1-YR</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: m27v1OneYearPct == null ? "#cbd5e1" : m27v1OneYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {m27v1OneYearPct != null ? `${m27v1OneYearPct >= 0 ? "+" : ""}${m27v1OneYearPct.toFixed(1)}%` : "—"}
+                  </div>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>5-YR</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: m27v1FiveYearPct == null ? "#cbd5e1" : m27v1FiveYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {m27v1FiveYearPct != null ? `${m27v1FiveYearPct >= 0 ? "+" : ""}${m27v1FiveYearPct.toFixed(1)}%` : "—"}
+                  </div>
+                </div>
+              </div>
               <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("m27"); }}>
                 <div className="lbl">M27v2 50/40/10 YTD <span style={{ color:"#93c5fd", fontWeight:700 }}>· 2027 target</span></div>
                 <div className="valHero">
