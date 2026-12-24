@@ -264,6 +264,25 @@ function parseAaii(html: string): AaiiReading | { error: string } {
   return reading;
 }
 
+// Noelle dip-buy signal: S&P close below the lower 50-day Bollinger band
+// (50-DMA minus 2 standard deviations) AND below the 200-DMA. Returns the
+// band and 200-DMA as of the last close, whether it is on now, and the last
+// close date it was on.
+function dipBuySignal(closes: number[], timestamps: number[]): { lowerBand: number | null; dma200: number | null; active: boolean; lastTriggerMs: number | null } {
+  let lastTriggerMs: number | null = null, lowerBand: number | null = null, dma200: number | null = null, active = false;
+  for (let i = 199; i < closes.length; i++) {
+    const w50 = closes.slice(i - 49, i + 1);
+    const m50 = w50.reduce((a, b) => a + b, 0) / 50;
+    const sd = Math.sqrt(w50.reduce((a, b) => a + (b - m50) ** 2, 0) / 50);
+    const lb = m50 - 2 * sd;
+    const m200 = closes.slice(i - 199, i + 1).reduce((a, b) => a + b, 0) / 200;
+    const on = closes[i] < lb && closes[i] < m200;
+    if (on) lastTriggerMs = timestamps[i] * 1000;
+    if (i === closes.length - 1) { lowerBand = Math.round(lb); dma200 = Math.round(m200); active = on; }
+  }
+  return { lowerBand, dma200, active, lastTriggerMs };
+}
+
 // Rolling simple moving average, returned only for points on or after fromMs.
 function rollingDma(closes: number[], timestamps: number[], n: number, fromMs: number): { t: number; v: number }[] {
   const out: { t: number; v: number }[] = [];
@@ -952,7 +971,7 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     { item: "Alpine 401k ($143k): do NOT roll to an IRA (Rule of 55). Fees run ~1.1%/yr (~$1,500). Check Publicis 401k roll-ins and fees on NetBenefits, confirm another Transamerica quarter, then roll 401k to 401k", due: "2027-01-31", status: "open" },
     { item: "Set up the dedicated financial email, move accounts to it, freeze credit", due: "2026-12-31", status: "open" },
     { item: "Gather plan inputs for Chris: spending estimate, Social Security statements, college costs, health insurance costs", due: "2027-01-15", status: "done" },
-    { item: "Chris meeting: retirement-window plan (retiring 2028 to 2031, send the brief ahead), M27 draft, Spinnaker 401k, Rule of 55 bridge (Alpine and Publicis 401ks)", due: "2027-02-28", status: "open" },
+    { item: "Chris meeting: retirement-window plan (retiring 2028 to 2031, send the brief ahead), M27v2 (Boldin: M26, M27v2, 55%, Noelle at 50%), Spinnaker 401k, Rule of 55 bridge (Alpine and Publicis 401ks)", due: "2027-02-28", status: "open" },
   ];
 
   // ═══ 2027 SCENARIOS (manual, from Lance's Bull Bear Report) ═══════════
@@ -1383,17 +1402,16 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
   const m2OneYearPct = blendOneYear(m2Components);
   const m2FiveYearPct = blendFiveYear(m2Components);
 
-  // "M27" — watch tracker for the 2027 conversation with Chris. Same equity
-  // sleeve as M26/M2. Gold trimmed 5% -> 3% (Chris's original size), and 10
-  // points of short ballast (SGOV, VTIP) moved into intermediate duration to
-  // lock in today's yields. Dec 12: BND/VGIT flipped to 7/15 to lean on
-  // Treasuries (LPL Outlook 2027: MBS and IG underweight, intermediate
-  // Treasuries favored if AI spending slows). 50% equity / 42% fixed income
-  // / 8% alts. A watch tile, not a decision.
+  // "M27v2" — recommended 2027 target (Dec 24 2026), built from M26 plus
+  // the changes four outside reviews agreed on. Keeps M26's structure and
+  // Chris's picks (VTWO, VIGI, BND). SCHD 15 -> 10 and VTI 10 -> 15 to trim
+  // 2026's biggest winner. 10 points of SGOV/VTIP/BND into VGIT for
+  // recession ballast (phase in: 5 in January, 5 when the Fed pauses).
+  // 50% equity / 40% fixed income / 10% alts. Still subject to Chris.
   const m27Weights: Record<string, number> = {
-    SCHD: 0.15, VEA: 0.15, VTI: 0.10, VTWO: 0.05, VIGI: 0.05,
-    SGOV: 0.10, VTIP: 0.10, BND: 0.07, VGIT: 0.15,
-    GLDM: 0.03, DBMF: 0.05,
+    VTI: 0.15, SCHD: 0.10, VTWO: 0.05, VEA: 0.15, VIGI: 0.05,
+    SGOV: 0.10, VTIP: 0.12, VGIT: 0.10, BND: 0.08,
+    GLDM: 0.05, DBMF: 0.05,
   };
   const m27Components: { ticker: string; weight: number; ytd: number | null; today: number | null }[] =
     Object.entries(m27Weights).map(([ticker, weight]) => ({
@@ -2526,6 +2544,9 @@ const MANUAL_CALENDAR: { date: string; item: string; kind: "market" | "plan" }[]
     actions: MANUAL_ACTIONS,
     scenarios,
     techLevels: MANUAL_TECH_LEVELS,
+    // Noelle's accounts run ~40% equity. Rule: when this fires, raise them
+    // toward 45-50% (call Chris). Buy-the-dip when the market is oversold.
+    noelleDipBuy: { ...dipBuySignal(spxLong.closes, spxLong.timestamps), from: 40, to: "45-50" },
     asOf: new Date().toISOString(),
   };
 
