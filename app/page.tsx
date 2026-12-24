@@ -628,8 +628,8 @@ export default function Page() {
       components: apiComponents(metrics?.m2 ?? marketData?.m2),
     },
     m27: {
-      title: "M27 50/42/8 · watch",
-      subtitle: "Early tracker for the January conversation with Chris. Same equity sleeve as M26. Gold trimmed to 3% (Chris's original size) and 10 points of short ballast (SGOV, VTIP) moved into intermediate bonds to lock in today's yields, leaning on Treasuries (VGIT 15%, BND 7%) per LPL's 2027 view that MBS and corporates are underweight. 50% equity / 42% fixed income / 8% alts.",
+      title: "M27v2 50/40/10 · 2027 target",
+      subtitle: "Recommended 2027 target, pending Chris. M26's structure and Chris's picks kept. SCHD trimmed 15 to 10 and VTI raised 10 to 15. Ten points of SGOV, VTIP and BND moved into intermediate Treasuries (VGIT 10%), phased in: half in January, half when the Fed pauses. Gold and DBMF stay at 5% each. 50% equity / 40% fixed income / 10% alts.",
       ytd: m27YtdPct, today: m27TodayPct, oneYear: m27OneYearPct, fiveYear: m27FiveYearPct,
       components: apiComponents(metrics?.m27 ?? marketData?.m27),
     },
@@ -1142,6 +1142,25 @@ export default function Page() {
                   )}
                 </div>
 
+                {/* Noelle dip-buy rule: below the lower 50-day Bollinger band and the 200-DMA */}
+                {(() => {
+                  const nd = marketData?.weekly_view?.noelleDipBuy;
+                  if (!nd || nd.lowerBand == null) return null;
+                  const trigger = Math.min(nd.lowerBand, nd.dma200 ?? nd.lowerBand);
+                  const dist = ((trigger - px) / px) * 100;
+                  const last = nd.lastTriggerMs ? new Date(nd.lastTriggerMs).toLocaleDateString("en-US", { month:"short", day:"numeric", year:"numeric" }) : "none in the last year";
+                  const col = nd.active ? "#4ade80" : "#94a3b8";
+                  return (
+                    <div style={{ display:"flex", alignItems:"center", flexWrap:"wrap", gap:"6px 14px", borderTop:"1px solid rgba(255,255,255,0.06)", paddingTop:10, marginBottom:10 }}>
+                      <span style={{ fontSize:11, fontWeight:800, letterSpacing:"0.08em", color: nd.active ? "#4ade80" : "#93c5fd" }}>NOELLE DIP-BUY</span>
+                      <span style={{ fontSize:12, color:"#cbd5e1" }}>
+                        {nd.active ? <b style={{ color:col }}>ON · raise Noelle {nd.from}% → {nd.to}% equity, call Chris</b> : <>Off · fires below {fmtWhole(trigger)} ({dist >= 0 ? "+" : "−"}{Math.abs(dist).toFixed(1)}%)</>}
+                      </span>
+                      <span style={{ fontSize:11, color:"#64748b" }}>Lower band {fmtWhole(nd.lowerBand)} · 200-DMA {fmtWhole(nd.dma200)} · last fired {last}</span>
+                    </div>
+                  );
+                })()}
+
                 {/* 200-DMA clock, one line */}
                 {ck && spx200 != null && (
                   <div style={{ display:"flex", alignItems:"center", flexWrap:"wrap", gap:"6px 14px", borderTop:"1px solid rgba(255,255,255,0.06)", paddingTop:10 }}>
@@ -1425,7 +1444,7 @@ export default function Page() {
             </div>
             <div className="grid5" style={{ marginBottom:16 }}>
               <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("m27"); }}>
-                <div className="lbl">M27 50/42/8 YTD <span style={{ color:"#93c5fd", fontWeight:700 }}>· watch</span></div>
+                <div className="lbl">M27v2 50/40/10 YTD <span style={{ color:"#93c5fd", fontWeight:700 }}>· 2027 target</span></div>
                 <div className="valHero">
                   {m27YtdPct != null ? `${m27YtdPct >= 0 ? "+" : ""}${m27YtdPct.toFixed(1)}%` : "—"}
                 </div>
