@@ -1005,6 +1005,94 @@ export default function Page() {
             );
           })()}
 
+          {/* ⓪ S&P 500 PATH CONE: its own group, right after the summary */}
+          {/* S&P 500 path: actual daily closes (left), then a cone from
+              today to the bull, base and bear year-end levels (right). */}
+          {(() => {
+            const sc = marketData?.weekly_view?.scenarios;
+            const path: { t: number; c: number }[] = sc?.spxPath ?? [];
+            if (!sc || path.length < 2) return null;
+            const cases: AnyObj[] = sc.cases ?? [];
+            const now = path[path.length - 1];
+            const t0 = sc.spxPathStartMs as number, t1 = sc.yearEndMs as number;
+            const ends = cases.map((c: AnyObj) => c.projectedLevel as number);
+            
+            const d50: { t: number; v: number }[] = sc.spxDma50Path ?? [];
+            const d200: { t: number; v: number }[] = sc.spxDma200Path ?? [];
+            const lo = Math.min(...path.map(p => p.c), ...ends, ...d50.map(p => p.v), ...d200.map(p => p.v)) * 0.97;
+            const hi = Math.max(...path.map(p => p.c), ...ends, ...d50.map(p => p.v), ...d200.map(p => p.v)) * 1.02;
+            const W = 1000, H = 280, L = 56, R = 210, T = 16, B = 28;
+            const X = (t: number) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
+            const Y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+            const line = path.map((p, i) => `${i ? "L" : "M"}${X(p.t).toFixed(1)},${Y(p.c).toFixed(1)}`).join(" ");
+            const caseColor: Record<string, string> = { bull:"#4ade80", base:"#fbbf24", bear:"#ff6b88" };
+            const bull = cases.find((c: AnyObj) => c.key === "bull"), bear = cases.find((c: AnyObj) => c.key === "bear");
+            const step = (hi - lo) > 2500 ? 1000 : 500;
+            const grid: number[] = [];
+            for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) grid.push(v);
+            const months: number[] = [];
+            const d = new Date(t0); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 1);
+            for (; d.getTime() < t1; d.setUTCMonth(d.getUTCMonth() + 1)) months.push(d.getTime());
+            const pct = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
+            return (
+              <>
+                <section className="panel" style={{ marginBottom:16 }}>
+                  <div className="panelHeader"><div>
+                    <div className="panelTitle">S&amp;P 500 Path to Year-End {sc.scenarioYear}</div>
+                    <div className="panelSub">Last 12 months, then Lance&apos;s bull, base and bear cases, with what each means for the portfolio</div>
+                  </div></div>
+                  <svg viewBox={`0 0 ${W} ${H}`} style={{ width:"100%", height:"auto", display:"block" }} role="img" aria-label="S&P 500 so far and the bull, base and bear paths to year-end">
+                    {grid.map(v => (
+                      <g key={v}>
+                        <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="rgba(255,255,255,0.06)" />
+                        <text x={L - 8} y={Y(v) + 4} textAnchor="end" fontSize="11" fill="#64748b">{v.toLocaleString()}</text>
+                      </g>
+                    ))}
+                    {months.filter((_, i) => months.length <= 14 || i % 2 === 0).map(m => {
+                      const dm = new Date(m);
+                      const isJan = dm.getUTCMonth() === 0;
+                      return (
+                        <text key={m} x={X(m)} y={H - 8} textAnchor="middle" fontSize="11" fill={isJan ? "#94a3b8" : "#475569"} fontWeight={isJan ? 700 : 400}>
+                          {dm.toLocaleDateString("en-US", { month:"short", timeZone:"UTC" })}{isJan ? ` '${String(dm.getUTCFullYear()).slice(2)}` : ""}
+                        </text>
+                      );
+                    })}
+                    {(() => { const ys = Date.UTC(sc.scenarioYear, 0, 1); return ys > t0 && ys < t1 ? <line x1={X(ys)} x2={X(ys)} y1={T} y2={H - B} stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" /> : null; })()}
+                    {bull && bear && (
+                      <polygon points={`${X(now.t)},${Y(now.c)} ${X(t1)},${Y(bull.projectedLevel)} ${X(t1)},${Y(bear.projectedLevel)}`} fill="rgba(147,197,253,0.08)" />
+                    )}
+                    {cases.map((c: AnyObj) => (
+                      <g key={c.key}>
+                        <line x1={X(now.t)} y1={Y(now.c)} x2={X(t1)} y2={Y(c.projectedLevel)} stroke={caseColor[c.key]} strokeWidth="1.5" strokeDasharray="5 4" />
+                        <circle cx={X(t1)} cy={Y(c.projectedLevel)} r="5" fill={caseColor[c.key]} />
+                        <text x={X(t1) + 12} y={Y(c.projectedLevel) - 2} fontSize="13" fontWeight="700" fill={caseColor[c.key]}>{c.name} {Math.round(c.projectedLevel).toLocaleString()} · {c.prob}%</text>
+                        <text x={X(t1) + 12} y={Y(c.projectedLevel) + 14} fontSize="11" fill="#cbd5e1">S&amp;P {pct(c.spxYearPct)} → M26 <tspan fontWeight="700" fill={caseColor[c.key]}>{pct(c.portfolioPct)}</tspan></text>
+                      </g>
+                    ))}
+                    {[{ pts: d200, col: "#7dd3fc", lbl: "200-DMA" }, { pts: d50, col: "#facc15", lbl: "50-DMA" }].map(m => m.pts.length > 1 && (
+                      <g key={m.lbl}>
+                        <path d={m.pts.map((p, i) => `${i ? "L" : "M"}${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ")} fill="none" stroke={m.col} strokeWidth="1.5" opacity="0.8" />
+                        <text x={X(m.pts[0].t) + 4} y={Y(m.pts[0].v) + (m.lbl === "200-DMA" ? 14 : -6)} fontSize="11" fontWeight="700" fill={m.col}>{m.lbl}</text>
+                      </g>
+                    ))}
+                    <path d={line} fill="none" stroke="#e2e8f0" strokeWidth="2" />
+                    <circle cx={X(now.t)} cy={Y(now.c)} r="9" fill="#0b1020" stroke="#e2e8f0" strokeWidth="2" />
+                    <circle cx={X(now.t)} cy={Y(now.c)} r="4" fill="#e2e8f0" />
+                    <text x={X(now.t)} y={Y(now.c) - 16} textAnchor="middle" fontSize="12" fontWeight="700" fill="#e2e8f0">{now.c.toLocaleString()}</text>
+                  </svg>
+                  {(sc.lockedBase ?? []).length > 0 && (
+                    <div style={{ fontSize:12, color:"#94a3b8", marginTop:6, paddingTop:8, borderTop:"1px solid rgba(255,255,255,0.06)" }}>
+                      <b style={{ color:"#cbd5e1" }}>{sc.scenarioYear} base cases, locked Dec 19:</b>{" "}
+                      {(sc.lockedBase as { label: string; level: number }[]).map((b, i) => (
+                        <span key={b.label}>{i > 0 ? " · " : ""}{b.label} <b style={{ color:"#e2e8f0" }}>{b.level.toLocaleString()}</b></span>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </>
+            );
+          })()}
+
           {/* ① MARKET STRUCTURE: price ladder, three role tiles, one insight,
               the 200-DMA clock. Tiles are ordered nearest first, so the
               first tile is always the next test. */}
@@ -1363,91 +1451,6 @@ export default function Page() {
               </div>
             </div>
 
-            {/* S&P 500 path: actual daily closes (left), then a cone from
-                today to the bull, base and bear year-end levels (right). */}
-            {(() => {
-              const sc = marketData?.weekly_view?.scenarios;
-              const path: { t: number; c: number }[] = sc?.spxPath ?? [];
-              if (!sc || path.length < 2) return null;
-              const cases: AnyObj[] = sc.cases ?? [];
-              const now = path[path.length - 1];
-              const t0 = sc.spxPathStartMs as number, t1 = sc.yearEndMs as number;
-              const ends = cases.map((c: AnyObj) => c.projectedLevel as number);
-              
-              const d50: { t: number; v: number }[] = sc.spxDma50Path ?? [];
-              const d200: { t: number; v: number }[] = sc.spxDma200Path ?? [];
-              const lo = Math.min(...path.map(p => p.c), ...ends, ...d50.map(p => p.v), ...d200.map(p => p.v)) * 0.97;
-              const hi = Math.max(...path.map(p => p.c), ...ends, ...d50.map(p => p.v), ...d200.map(p => p.v)) * 1.02;
-              const W = 1000, H = 280, L = 56, R = 210, T = 16, B = 28;
-              const X = (t: number) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
-              const Y = (v: number) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
-              const line = path.map((p, i) => `${i ? "L" : "M"}${X(p.t).toFixed(1)},${Y(p.c).toFixed(1)}`).join(" ");
-              const caseColor: Record<string, string> = { bull:"#4ade80", base:"#fbbf24", bear:"#ff6b88" };
-              const bull = cases.find((c: AnyObj) => c.key === "bull"), bear = cases.find((c: AnyObj) => c.key === "bear");
-              const step = (hi - lo) > 2500 ? 1000 : 500;
-              const grid: number[] = [];
-              for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) grid.push(v);
-              const months: number[] = [];
-              const d = new Date(t0); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 1);
-              for (; d.getTime() < t1; d.setUTCMonth(d.getUTCMonth() + 1)) months.push(d.getTime());
-              const pct = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
-              return (
-                <>
-                  <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:"#475569", marginBottom:6 }}>
-                    S&amp;P 500 Path to Year-End {sc.scenarioYear}
-                  </div>
-                  <div className="tile" style={{ marginBottom:16 }}>
-                    <svg viewBox={`0 0 ${W} ${H}`} style={{ width:"100%", height:"auto", display:"block" }} role="img" aria-label="S&P 500 so far and the bull, base and bear paths to year-end">
-                      {grid.map(v => (
-                        <g key={v}>
-                          <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="rgba(255,255,255,0.06)" />
-                          <text x={L - 8} y={Y(v) + 4} textAnchor="end" fontSize="11" fill="#64748b">{v.toLocaleString()}</text>
-                        </g>
-                      ))}
-                      {months.filter((_, i) => months.length <= 14 || i % 2 === 0).map(m => {
-                        const dm = new Date(m);
-                        const isJan = dm.getUTCMonth() === 0;
-                        return (
-                          <text key={m} x={X(m)} y={H - 8} textAnchor="middle" fontSize="11" fill={isJan ? "#94a3b8" : "#475569"} fontWeight={isJan ? 700 : 400}>
-                            {dm.toLocaleDateString("en-US", { month:"short", timeZone:"UTC" })}{isJan ? ` '${String(dm.getUTCFullYear()).slice(2)}` : ""}
-                          </text>
-                        );
-                      })}
-                      {(() => { const ys = Date.UTC(sc.scenarioYear, 0, 1); return ys > t0 && ys < t1 ? <line x1={X(ys)} x2={X(ys)} y1={T} y2={H - B} stroke="rgba(255,255,255,0.08)" strokeDasharray="3 3" /> : null; })()}
-                      {bull && bear && (
-                        <polygon points={`${X(now.t)},${Y(now.c)} ${X(t1)},${Y(bull.projectedLevel)} ${X(t1)},${Y(bear.projectedLevel)}`} fill="rgba(147,197,253,0.08)" />
-                      )}
-                      {cases.map((c: AnyObj) => (
-                        <g key={c.key}>
-                          <line x1={X(now.t)} y1={Y(now.c)} x2={X(t1)} y2={Y(c.projectedLevel)} stroke={caseColor[c.key]} strokeWidth="1.5" strokeDasharray="5 4" />
-                          <circle cx={X(t1)} cy={Y(c.projectedLevel)} r="5" fill={caseColor[c.key]} />
-                          <text x={X(t1) + 12} y={Y(c.projectedLevel) - 2} fontSize="13" fontWeight="700" fill={caseColor[c.key]}>{c.name} {Math.round(c.projectedLevel).toLocaleString()} · {c.prob}%</text>
-                          <text x={X(t1) + 12} y={Y(c.projectedLevel) + 14} fontSize="11" fill="#cbd5e1">S&amp;P {pct(c.spxYearPct)} → M26 <tspan fontWeight="700" fill={caseColor[c.key]}>{pct(c.portfolioPct)}</tspan></text>
-                        </g>
-                      ))}
-                      {[{ pts: d200, col: "#ef4444", lbl: "200-DMA" }, { pts: d50, col: "#facc15", lbl: "50-DMA" }].map(m => m.pts.length > 1 && (
-                        <g key={m.lbl}>
-                          <path d={m.pts.map((p, i) => `${i ? "L" : "M"}${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ")} fill="none" stroke={m.col} strokeWidth="1.5" opacity="0.8" />
-                          <text x={X(m.pts[0].t) + 4} y={Y(m.pts[0].v) + (m.lbl === "200-DMA" ? 14 : -6)} fontSize="11" fontWeight="700" fill={m.col}>{m.lbl}</text>
-                        </g>
-                      ))}
-                      <path d={line} fill="none" stroke="#e2e8f0" strokeWidth="2" />
-                      <circle cx={X(now.t)} cy={Y(now.c)} r="9" fill="#0b1020" stroke="#e2e8f0" strokeWidth="2" />
-                      <circle cx={X(now.t)} cy={Y(now.c)} r="4" fill="#e2e8f0" />
-                      <text x={X(now.t)} y={Y(now.c) - 16} textAnchor="middle" fontSize="12" fontWeight="700" fill="#e2e8f0">{now.c.toLocaleString()}</text>
-                    </svg>
-                    {(sc.lockedBase ?? []).length > 0 && (
-                      <div style={{ fontSize:12, color:"#94a3b8", marginTop:6, paddingTop:8, borderTop:"1px solid rgba(255,255,255,0.06)" }}>
-                        <b style={{ color:"#cbd5e1" }}>{sc.scenarioYear} base cases, locked Dec 19:</b>{" "}
-                        {(sc.lockedBase as { label: string; level: number }[]).map((b, i) => (
-                          <span key={b.label}>{i > 0 ? " · " : ""}{b.label} <b style={{ color:"#e2e8f0" }}>{b.level.toLocaleString()}</b></span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </>
-              );
-            })()}
 
             <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:"#475569", marginBottom:6 }}>
               Watch for 2027
