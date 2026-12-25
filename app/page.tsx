@@ -1093,6 +1093,79 @@ export default function Page() {
             );
           })()}
 
+          {/* ⓪-B MY PORTFOLIO VS THE MARKET: M26 next to the 60/40 and 100/0 */}
+          <section className="panel" style={{ marginBottom:16 }}>
+            <div className="panelHeader">
+              <div>
+                <div className="panelTitle">My Portfolio vs the Market</div>
+                <div className="panelSub">M26 next to a 60/40 index and the S&amp;P 500</div>
+              </div>
+              <div className="pstamp">LIVE · Yahoo Finance</div>
+            </div>
+            <div className="grid5">
+              <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("m2"); }}>
+                <div className="lbl">M26 50/40/10 YTD <span style={{ color:"#4ade80", fontWeight:700 }}>· act</span></div>
+                <div className="valHero">
+                  {m2YtdPct != null ? `${m2YtdPct >= 0 ? "+" : ""}${m2YtdPct.toFixed(1)}%` : "—"}
+                </div>
+                <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", columnGap:8, rowGap:3, marginTop:8 }}>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>Today</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: m2TodayPct == null ? "#cbd5e1" : m2TodayPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {m2TodayPct != null ? `${m2TodayPct >= 0 ? "+" : ""}${m2TodayPct.toFixed(1)}%` : "—"}
+                  </div>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>1-YR</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: m2OneYearPct == null ? "#cbd5e1" : m2OneYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {m2OneYearPct != null ? `${m2OneYearPct >= 0 ? "+" : ""}${m2OneYearPct.toFixed(1)}%` : "—"}
+                  </div>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>5-YR</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: m2FiveYearPct == null ? "#cbd5e1" : m2FiveYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {m2FiveYearPct != null ? `${m2FiveYearPct >= 0 ? "+" : ""}${m2FiveYearPct.toFixed(1)}%` : "—"}
+                  </div>
+                </div>
+              </div>
+              <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("idx6040"); }}>
+                <div className="lbl">60/40 Index YTD</div>
+                <div className="valHero">
+                  {benchmark6040YtdPct != null ? `${benchmark6040YtdPct >= 0 ? "+" : ""}${benchmark6040YtdPct.toFixed(1)}%` : "—"}
+                </div>
+                <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", columnGap:8, rowGap:3, marginTop:8 }}>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>Today</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: benchmark6040TodayPct == null ? "#cbd5e1" : benchmark6040TodayPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {benchmark6040TodayPct != null ? `${benchmark6040TodayPct >= 0 ? "+" : ""}${benchmark6040TodayPct.toFixed(1)}%` : "—"}
+                  </div>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>1-YR</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: benchmark6040OneYearPct == null ? "#cbd5e1" : benchmark6040OneYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {benchmark6040OneYearPct != null ? `${benchmark6040OneYearPct >= 0 ? "+" : ""}${benchmark6040OneYearPct.toFixed(1)}%` : "—"}
+                  </div>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>5-YR</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: benchmark6040FiveYearPct == null ? "#cbd5e1" : benchmark6040FiveYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {benchmark6040FiveYearPct != null ? `${benchmark6040FiveYearPct >= 0 ? "+" : ""}${benchmark6040FiveYearPct.toFixed(1)}%` : "—"}
+                  </div>
+                </div>
+              </div>
+              <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("spx"); }}>
+                <div className="lbl">SPX 100/0 YTD</div>
+                <div className="valHero">
+                  {spxYtd >= 0 ? "+" : ""}{spxYtd.toFixed(1)}%
+                </div>
+                <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", columnGap:8, rowGap:3, marginTop:8 }}>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>Today</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: spxDailyPct == null ? "#cbd5e1" : spxDailyPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {spxDailyPct != null ? `${spxDailyPct >= 0 ? "+" : ""}${spxDailyPct.toFixed(1)}%` : "—"}
+                  </div>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>1-YR</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: spxOneYearPct == null ? "#cbd5e1" : spxOneYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {spxOneYearPct != null ? `${spxOneYearPct >= 0 ? "+" : ""}${spxOneYearPct.toFixed(1)}%` : "—"}
+                  </div>
+                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>5-YR</div>
+                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: spxFiveYearPct == null ? "#cbd5e1" : spxFiveYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
+                    {spxFiveYearPct != null ? `${spxFiveYearPct >= 0 ? "+" : ""}${spxFiveYearPct.toFixed(1)}%` : "—"}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
           {/* ① MARKET STRUCTURE: price ladder, three role tiles, one insight,
               the 200-DMA clock. Tiles are ordered nearest first, so the
               first tile is always the next test. */}
@@ -1425,31 +1498,6 @@ export default function Page() {
               <div className="pstamp">LIVE · Yahoo Finance</div>
             </div>
 
-            <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:"#475569", marginBottom:6 }}>
-              Now
-            </div>
-            <div className="grid5" style={{ marginBottom:16 }}>
-              <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("m2"); }}>
-                <div className="lbl">M26 50/40/10 YTD <span style={{ color:"#4ade80", fontWeight:700 }}>· act</span></div>
-                <div className="valHero">
-                  {m2YtdPct != null ? `${m2YtdPct >= 0 ? "+" : ""}${m2YtdPct.toFixed(1)}%` : "—"}
-                </div>
-                <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", columnGap:8, rowGap:3, marginTop:8 }}>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>Today</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: m2TodayPct == null ? "#cbd5e1" : m2TodayPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {m2TodayPct != null ? `${m2TodayPct >= 0 ? "+" : ""}${m2TodayPct.toFixed(1)}%` : "—"}
-                  </div>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>1-YR</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: m2OneYearPct == null ? "#cbd5e1" : m2OneYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {m2OneYearPct != null ? `${m2OneYearPct >= 0 ? "+" : ""}${m2OneYearPct.toFixed(1)}%` : "—"}
-                  </div>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>5-YR</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: m2FiveYearPct == null ? "#cbd5e1" : m2FiveYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {m2FiveYearPct != null ? `${m2FiveYearPct >= 0 ? "+" : ""}${m2FiveYearPct.toFixed(1)}%` : "—"}
-                  </div>
-                </div>
-              </div>
-            </div>
 
 
             <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:"#475569", marginBottom:6 }}>
@@ -1542,47 +1590,7 @@ export default function Page() {
                   </div>
                 </div>
               </div>
-              <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("idx6040"); }}>
-                <div className="lbl">60/40 Index YTD</div>
-                <div className="valHero">
-                  {benchmark6040YtdPct != null ? `${benchmark6040YtdPct >= 0 ? "+" : ""}${benchmark6040YtdPct.toFixed(1)}%` : "—"}
-                </div>
-                <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", columnGap:8, rowGap:3, marginTop:8 }}>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>Today</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: benchmark6040TodayPct == null ? "#cbd5e1" : benchmark6040TodayPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {benchmark6040TodayPct != null ? `${benchmark6040TodayPct >= 0 ? "+" : ""}${benchmark6040TodayPct.toFixed(1)}%` : "—"}
-                  </div>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>1-YR</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: benchmark6040OneYearPct == null ? "#cbd5e1" : benchmark6040OneYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {benchmark6040OneYearPct != null ? `${benchmark6040OneYearPct >= 0 ? "+" : ""}${benchmark6040OneYearPct.toFixed(1)}%` : "—"}
-                  </div>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>5-YR</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: benchmark6040FiveYearPct == null ? "#cbd5e1" : benchmark6040FiveYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {benchmark6040FiveYearPct != null ? `${benchmark6040FiveYearPct >= 0 ? "+" : ""}${benchmark6040FiveYearPct.toFixed(1)}%` : "—"}
-                  </div>
-                </div>
               </div>
-              <div className="tile" style={{ cursor:"pointer" }} onClick={() => { setModal("portfolioDetail"); setDetailKey("spx"); }}>
-                <div className="lbl">SPX 100/0 YTD</div>
-                <div className="valHero">
-                  {spxYtd >= 0 ? "+" : ""}{spxYtd.toFixed(1)}%
-                </div>
-                <div style={{ display:"grid", gridTemplateColumns:"auto 1fr", columnGap:8, rowGap:3, marginTop:8 }}>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>Today</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: spxDailyPct == null ? "#cbd5e1" : spxDailyPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {spxDailyPct != null ? `${spxDailyPct >= 0 ? "+" : ""}${spxDailyPct.toFixed(1)}%` : "—"}
-                  </div>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>1-YR</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: spxOneYearPct == null ? "#cbd5e1" : spxOneYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {spxOneYearPct != null ? `${spxOneYearPct >= 0 ? "+" : ""}${spxOneYearPct.toFixed(1)}%` : "—"}
-                  </div>
-                  <div style={{ fontSize:9, color:"#475569", fontWeight:700, letterSpacing:"0.05em", textTransform:"uppercase" }}>5-YR</div>
-                  <div style={{ fontSize:15, fontWeight:700, textAlign:"right", color: spxFiveYearPct == null ? "#cbd5e1" : spxFiveYearPct >= 0 ? "#4ade80" : "#ff6b88" }}>
-                    {spxFiveYearPct != null ? `${spxFiveYearPct >= 0 ? "+" : ""}${spxFiveYearPct.toFixed(1)}%` : "—"}
-                  </div>
-                </div>
-              </div>
-            </div>
 
             <div style={{ fontSize:10, fontWeight:700, textTransform:"uppercase", letterSpacing:"0.08em", color:"#475569", marginBottom:6 }}>
               LPL Models
